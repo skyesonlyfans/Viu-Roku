@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LoginScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/LoginScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <Label id="logo" text="VIU" translation="[540,90]" width="200" height="70"
+           horizAlign="center" color="#FF3131"
+           font="font:LargeBoldSystemFont" />
+    <Label id="tagline" text="Sign in to watch movies, series and live TV"
+           translation="[340,165]" width="600" height="30" horizAlign="center"
+           color="#C9D4E8" font="font:SmallSystemFont" />
+    <!-- Greeting avatar in its liquid-glass frame: Skye's
+         cinematic side-view frame (intro animation, the
+         subject itself unmodified), baked into a PNG with a
+         frosted border (blurred extension of the image's own
+         edge colours, milky rim, highlight edge,
+         alpha-feathered outer melt), so it sits in the page
+         with no hard rectangle. The face itself is untouched.
+         Baked 544x907; the 216x360 box keeps that aspect,
+         scaleToFit - never distorted. -->
+    <Poster id="avatarPoster" translation="[112,130]" width="216" height="360"
+            loadDisplayMode="scaleToFit" uri="pkg:/images/avatar_greeting_glass.png" />
+    <Label id="greetingLabel" text="Welcome back!" translation="[68,522]" width="304" height="36"
+           horizAlign="center" color="#FFFFFF" font="font:MediumBoldSystemFont" />
+    <Label id="greetingSub" text="Your movies are waiting."
+           translation="[68,562]" width="304" height="24" horizAlign="center"
+           color="#8FA3C8" font="font:SmallSystemFont" />
+    <Label id="emailLabel" text="Email" translation="[390,240]" width="120" height="28"
+           color="#8FA3C8" font="font:SmallBoldSystemFont" />
+    <Button id="emailBtn" maxWidth="500" translation="[390,272]" minWidth="500" height="52"
+            showFocusFootprint="true" text="" />
+    <Label id="passLabel" text="Password" translation="[390,345]" width="120" height="28"
+           color="#8FA3C8" font="font:SmallBoldSystemFont" />
+    <Button id="passBtn" maxWidth="500" translation="[390,377]" minWidth="500" height="52"
+            showFocusFootprint="true" text="" />
+    <Button id="signInBtn" maxWidth="500" translation="[390,460]" minWidth="500" height="56"
+            showFocusFootprint="true" text="Sign In" />
+    <Button id="saveBtn" maxWidth="500" translation="[390,528]" minWidth="500" height="48"
+            showFocusFootprint="true" text="" />
+    <Label id="errorLabel" translation="[340,596]" width="600" height="56"
+           horizAlign="center" wrap="true" color="#FF7A7A"
+           font="font:SmallSystemFont" text="" />
+  </children>
+</component>

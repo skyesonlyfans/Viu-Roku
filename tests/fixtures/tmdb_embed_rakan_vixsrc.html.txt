@@ -1,0 +1,25 @@
+<!--
+FIXTURE: tmdb_embed_rakan_vixsrc.html.txt
+Provenance: LIVE capture, Fri 2026-11-27, via page-fetch (rendered-text
+  extractor) of the Rakan (VixSrc) player page, repo pattern from
+  TMDB-Player webpage/script.js server 1:
+    movie:   https://vixsrc.to/movie/693134        (Dune: Part Two)
+    episode: https://vixsrc.to/tv/1399/1/1         (Breaking Bad S1E1)
+  Both returned the identical rendered text below.
+LIMITATION OF THIS CAPTURE: the page-fetch tool executes/strips scripts,
+  so the inline <script> content is not visible here. Independent
+  open-source extractors that fetch this same page with a plain HTTPS
+  GET document that the RAW HTML contains an inline
+    window.masterPlaylist = { url: "<playlist-base>", token: "...", expires: ... }
+  object (tapframe/NuvioStreamsAddon providers/vixsrc.js,
+  extractStreamFromPage; pauldolphin3/the_silly_empire vixsrc.ts).
+  Extraction regexes and the final-URL build
+    {url}?token={token}&expires={expires}&h=1&lang=en
+  are specified in research/TMDB_FALLBACK_DESIGN.md. Before shipping,
+  re-capture the raw HTML with a plain HTTP client on a dev machine and
+  replace this fixture's body with the masterPlaylist excerpt.
+What to extract (channel regression target): masterPlaylist url/token/expires.
+-->
+VixSrc
+
+Fetching Data, Please wait....

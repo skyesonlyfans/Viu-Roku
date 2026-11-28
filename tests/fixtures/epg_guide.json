@@ -1,0 +1,112 @@
+[
+  {
+    "added": "2024-01-15 10:00:00",
+    "category_id": "2",
+    "current_show": "Live: College Football",
+    "custom_sid": "abc-cleveland",
+    "epg_channel_id": "WEWS.us",
+    "name": "ABC Cleveland, OH",
+    "num": 1,
+    "schedule": [
+      {
+        "description": "College football live from Cleveland.",
+        "name": "Live: College Football",
+        "timeend": "2026-11-27 23:00:00",
+        "timestart": "2026-11-27 19:30:00",
+        "timezone": "EST"
+      },
+      {
+        "description": "Pregame show ahead of kickoff.",
+        "name": "College Football Pregame",
+        "timeend": "2026-11-27 19:30:00",
+        "timestart": "2026-11-27 18:45:00",
+        "timezone": "EST"
+      },
+      {
+        "description": "Deliberately malformed entry: out-of-range fields must be dropped by the parser.",
+        "name": "Broken Listing",
+        "timeend": "2026-11-27 99:99:99",
+        "timestart": "2026-11-27 99:99:99",
+        "timezone": "EST"
+      },
+      {
+        "description": "Local news, weather and sports wrap-up.",
+        "name": "ABC 7 News at 11",
+        "timeend": "2026-11-27 23:35:00",
+        "timestart": "2026-11-27 23:00:00",
+        "timezone": "EST"
+      }
+    ],
+    "stream_icon": "https://img.example.test/epg/abc-cleveland.png",
+    "stream_id": 101,
+    "tags": "usa,ohio,news,sports",
+    "tv_archive": 0,
+    "tv_archive_duration": 0,
+    "stream_type": "live",
+    "direct_source": ""
+  },
+  {
+    "added": "2024-02-03 09:30:00",
+    "category_id": "5",
+    "current_show": "Below Deck",
+    "custom_sid": "bravo-usa",
+    "epg_channel_id": "BRAVO.us",
+    "name": "Bravo | USA",
+    "num": 2,
+    "schedule": [
+      {
+        "description": "Below Deck episode one of the evening.",
+        "name": "Below Deck",
+        "timeend": "2026-11-27 21:00:00",
+        "timestart": "2026-11-27 20:00:00",
+        "timezone": "EST"
+      },
+      {
+        "description": "Below Deck episode two of the evening.",
+        "name": "Below Deck",
+        "timeend": "2026-11-27 22:00:00",
+        "timestart": "2026-11-27 21:00:00",
+        "timezone": "EST"
+      }
+    ],
+    "stream_icon": "https://img.example.test/epg/bravo-usa.png",
+    "stream_id": 102,
+    "tags": "usa,entertainment,reality",
+    "tv_archive": 0,
+    "tv_archive_duration": 0,
+    "stream_type": "live",
+    "direct_source": ""
+  },
+  {
+    "added": "2024-01-20 08:15:00",
+    "category_id": "2",
+    "current_show": "Soul Train Awards",
+    "custom_sid": "cbs-cincinnati",
+    "epg_channel_id": "WKRC.us",
+    "name": "CBS Cincinnati, OH",
+    "num": 3,
+    "schedule": [
+      {
+        "description": "The Soul Train Awards ceremony.",
+        "name": "Soul Train Awards",
+        "timeend": "2026-11-27 22:30:00",
+        "timestart": "2026-11-27 20:00:00",
+        "timezone": "EST"
+      },
+      {
+        "description": "True-crime documentary series.",
+        "name": "48 Hours",
+        "timeend": "2026-11-27 23:30:00",
+        "timestart": "2026-11-27 22:30:00",
+        "timezone": "EST"
+      }
+    ],
+    "stream_icon": "https://img.example.test/epg/cbs-cincinnati.png",
+    "stream_id": 103,
+    "tags": "usa,ohio,entertainment",
+    "tv_archive": 0,
+    "tv_archive_duration": 0,
+    "stream_type": "live",
+    "direct_source": ""
+  }
+]

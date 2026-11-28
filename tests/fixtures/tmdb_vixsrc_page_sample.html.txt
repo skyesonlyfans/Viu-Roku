@@ -1,0 +1,15 @@
+<!--
+FIXTURE: tmdb_vixsrc_page_sample.html.txt
+SYNTHETIC page excerpt (dummy values only, no real token): models
+the inline window.masterPlaylist object that open-source VixSrc
+extractors document in the RAW HTML of https://vixsrc.to/movie/{id}
+(see research/TMDB_FALLBACK_DESIGN.md S3/S6). The recorded capture
+tmdb_embed_rakan_vixsrc.html.txt could not expose script contents,
+so this sample pins the extraction shape until a raw re-capture
+lands. Token/expires below are fake placeholders.
+-->
+<html><head><title>VixSrc</title></head><body>
+<script>
+window.masterPlaylist = { url: "https://playlist.example.test/dune2/playlist.m3u8", token: "DUMMYTOKEN123", expires: 1899999999 };
+</script>
+</body></html>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="GridScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+    <function name="runSearch" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/GridScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Lists.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <Label id="gridTitle" translation="[48,28]" width="900" height="44"
+           color="#FFFFFF" font="font:MediumBoldSystemFont" text=""
+           ellipsizeMode="on" />
+    <!-- Production build 00017: NO Button node on this screen.
+         The old New Search Button kept stealing OK presses
+         meant for posters on hardware (the keyboard popping
+         over results). Search entry is the side menu or the
+         * key, both scene-owned. -->
+    <!-- Held-scroll glide timer (build 00021): fires the
+         steps while a direction is held; key events cannot
+         be trusted to repeat. Mirrors ScrollTimerMs(). -->
+    <Timer id="scrollTimer" duration="0.05" repeat="true" />
+    <Group id="gridGroup" translation="[48,92]" />
+    <Label id="gridStatus" translation="[48,682]" width="1184" height="26"
+           color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+  </children>
+</component>

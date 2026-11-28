@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="TipsScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/TipsScreen.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <Label id="tipsTitle" text="Tips and Help" translation="[48,36]" width="900" height="48"
+           color="#FFFFFF" font="font:LargeBoldSystemFont" />
+    <Label id="tipsBody" translation="[48,108]" width="1184" height="520"
+           color="#C9D4E8" font="font:SmallSystemFont" wrap="true" lineSpacing="8" text="" />
+    <Label id="tipsFoot" text="Press Back to return." translation="[48,664]" width="600" height="24"
+           color="#5F7194" font="font:SmallSystemFont" />
+  </children>
+</component>

@@ -1,0 +1,587 @@
+' HomeScreen - the service's own home rows, rendered
+' as a HAND-BUILT poster wall: plain PosterCell nodes created and
+' populated by this screen, with a manually positioned focus
+' frame. No RowList, no MarkupGrid, no list item components.
+'
+' Production build 00017: the top-row menu is GONE (it kept
+' stealing OK presses meant for posters). Navigation lives in
+' the scene's left side menu - Left at the wall's left edge
+' opens it - and * is quick search (scene-handled). This screen
+' contains no Button nodes at all, so focus here can only ever
+' be the wall itself.
+'
+' Why: on Skye's hardware, no list-based home ever displayed
+' working rows - not RowList's default rendering (v1), not a
+' custom item component fed by ObserveField (v2), not one fed by
+' interface onChange (v4). Rather than bet V5 on a third list
+' contract, the wall uses only primitives whose behavior is
+' directly set by this code: if ParseHomeRows returns titles,
+' their tiles and title labels are on screen by construction.
+' The status line always reports how many rows/titles parsed,
+' so a shape mismatch reads as "0 titles", never a silent blank.
+'
+' Layout: 5 columns x 2 rows visible; focus moves cell by cell,
+' the visible window shifts when focus crosses its edge, and
+' cells are rebuilt only when the window changes (posters are
+' not reloaded on plain focus moves).
+' Data: GET home/{token} -> ParseHomeRows (Parser.brs).
+
+sub init()
+    m.rowsGroup = m.top.FindNode("rowsGroup")
+    m.status = m.top.FindNode("homeStatus")
+    m.token = SessionLoad().token
+    ' Hero billboard (polish build 00018): one reused node set
+    ' showing the focused title big at the top of the screen.
+    m.heroBackdrop = m.top.FindNode("heroBackdrop")
+    m.heroTitle = m.top.FindNode("heroTitle")
+    m.heroMeta = m.top.FindNode("heroMeta")
+    m.heroDesc = m.top.FindNode("heroDesc")
+    m.heroTimer = m.top.FindNode("heroTimer")
+    m.heroTimer.ObserveField("fire", "onHeroSettle")
+    m.heroItem = invalid
+    m.heroForId = 0
+    m.top.ObserveField("focusedChild", "onFocusChanged")
+    ' Poster wall geometry (matches PosterCell 216x272).
+    ' Polish build 00018 spacing rhythm: cells sit on a 228px
+    ' horizontal pitch (12px gutters between posters), row
+    ' headers get a 34px band in the larger header font, and
+    ' rows pitch at 312px - the same constants GridScreen
+    ' uses, so every wall in the channel breathes alike.
+    m.COLS = 5
+    ' One row under the hero billboard (Netflix layout): the
+    ' focused row is the visible row; the next row's header
+    ' peeks at the bottom as the scroll affordance.
+    m.ROWS_VIS = 1
+    m.PITCH_X = 228
+    m.ROW_PITCH = 312
+    m.HEADER_H = 34
+    ' Timer-driven held scrolling (lib/Scroll.brs, build
+    ' 00021): the pure machine owns press/hold/release; this
+    ' screen owns the Timer node that fires the steps while
+    ' a direction is held, and stops it on release/cancel.
+    m.scroll = ScrollNewState()
+    m.scrollTimer = m.top.FindNode("scrollTimer")
+    m.scrollTimer.ObserveField("fire", "onScrollTick")
+    ' A hidden screen must never keep gliding: the scene
+    ' hides the screen underneath on every navigation.
+    m.top.ObserveField("visible", "onScrollVisibility")
+    m.rowsData = []
+    m.colWins = []
+    m.focusRow = 0
+    m.focusCol = 0
+    m.rowWin = 0
+    m.inner = invalid
+    m.frame = invalid
+    m.loadFailed = false
+    loadHome()
+end sub
+
+function setParams(params as object) as void
+end function
+
+sub onFocusChanged()
+    if m.top.HasFocus() then focusCurrent()
+end sub
+
+sub focusCurrent()
+    m.top.SetFocus(true)
+end sub
+
+' --- data --------------------------------------------------------------
+
+sub loadHome()
+    m.status.text = "Loading..."
+    runRequest(ApiHome(m.token), "onHomeResult")
+end sub
+
+' Per-screen request runner (task threads are isolated, so each
+' screen starts its own ApiTask; see ApiTask.brs). The task is
+' kept in a purpose-named field so overlapping requests can never
+' cross their results. It MUST be a child of this screen before
+' control="RUN": an unattached Task node's thread never starts
+' (the V5 hardware failure - see V5_NOTES). Accumulation policy:
+' at most one task per slot is ever in the graph - runRequest
+' detaches the slot's previous task, and the handler detaches
+' the task it processes (consume-once).
+sub runRequest(req as object, handler as string)
+    task = CreateObject("roSGNode", "ApiTask")
+    task.url = req.url
+    task.method = req.method
+    task.body = req.body
+    if req.DoesExist("userAgent") then task.userAgent = req.userAgent
+    if req.DoesExist("headers") and type(req.headers) = "roAssociativeArray" then task.headerJson = FormatJson(req.headers)
+    task.ObserveField("status", handler)
+    if m.homeTask <> invalid then m.top.RemoveChild(m.homeTask)
+    m.top.AppendChild(task)
+    task.control = "RUN"
+    m.homeTask = task
+end sub
+
+sub onHomeResult()
+    ' Consume-once: slot cleared + task detached before
+    ' processing; a superseded task's late event finds an empty
+    ' or still-running slot and returns (see runRequest).
+    task = m.homeTask
+    if task = invalid or task.status = "running" then return
+    m.homeTask = invalid
+    m.top.RemoveChild(task)
+    if task.status = "error" then
+        if task.responseCode = 401 or task.responseCode = 403 then
+            sessionExpired()
+            return
+        end if
+        m.status.text = task.errorMessage + "  Press OK to retry."
+        m.loadFailed = true
+        return
+    end if
+    data = ParseJsonBody(task.responseBody)
+    if data = invalid then
+        m.status.text = "The service sent an unreadable reply. Press OK to retry."
+        m.loadFailed = true
+        return
+    end if
+    err = EnvelopeError(data)
+    if err <> "" then
+        ' An enveloped error is shown, never treated as a dead
+        ' token: only an HTTP 401/403 proves the session is over.
+        m.status.text = err + "  Press OK to retry."
+        m.loadFailed = true
+        return
+    end if
+    m.rowsData = ParseHomeRows(data)
+    m.focusRow = 0
+    m.focusCol = 0
+    m.rowWin = 0
+    m.colWins = []
+    total = 0
+    for each r in m.rowsData
+        m.colWins.Push(0)
+        total += r.items.Count()
+    end for
+    m.loadFailed = false
+    if m.rowsData.Count() = 0 then
+        m.status.text = "0 titles parsed from the reply."
+    else
+        m.status.text = m.rowsData.Count().ToStr() + " rows · " + total.ToStr() + " titles"
+        ' First paint is immediate (no debounce): the hero
+        ' opens on the first title of the first row.
+        m.heroItem = m.rowsData[0].items[0]
+        paintHero(m.heroItem)
+        runHeroDetail(m.heroItem.videoId)
+    end if
+    renderRows()
+end sub
+
+sub sessionExpired()
+    SessionClear()
+    ' This runs in a task handler: if the screen was popped while
+    ' the request was in flight, getScene() is invalid and a
+    ' callFunc on it would crash the render thread.
+    scene = m.top.getScene()
+    if scene = invalid then return
+    scene.callFunc("showError", "Your session has expired. Please sign in again.")
+    scene.callFunc("resetTo", "login")
+end sub
+
+' --- poster wall ---------------------------------------------------------
+
+' Rebuild the visible window (at most ROWS_VIS rows x COLS
+' columns). Called on data load and when the window shifts -
+' never on a plain focus move.
+sub renderRows()
+    if m.inner <> invalid then m.rowsGroup.RemoveChild(m.inner)
+    inner = CreateObject("roSGNode", "Group")
+    m.rowsGroup.AppendChild(inner)
+    m.inner = inner
+    m.frame = invalid
+    if m.rowsData.Count() = 0 then return
+    frame = buildFocusFrame()
+    inner.AppendChild(frame)
+    m.frame = frame
+    lastRow = m.rowWin + m.ROWS_VIS - 1
+    if lastRow > m.rowsData.Count() - 1 then lastRow = m.rowsData.Count() - 1
+    for r = m.rowWin to lastRow
+        row = m.rowsData[r]
+        yBase = (r - m.rowWin) * m.ROW_PITCH
+        header = CreateObject("roSGNode", "Label")
+        header.translation = [0, yBase]
+        header.width = 1184
+        header.height = m.HEADER_H
+        header.color = "0xFFFFFFFF"
+        header.font = "font:MediumBoldSystemFont"
+        header.text = row.header
+        inner.AppendChild(header)
+        colWin = m.colWins[r]
+        lastCol = colWin + m.COLS - 1
+        if lastCol > row.items.Count() - 1 then lastCol = row.items.Count() - 1
+        for c = colWin to lastCol
+            item = row.items[c]
+            cell = CreateObject("roSGNode", "PosterCell")
+            cell.translation = [(c - colWin) * m.PITCH_X, yBase + m.HEADER_H]
+            inner.AppendChild(cell)
+            cell.posterUrl = item.cover
+            cell.titleText = item.title
+        end for
+    end for
+    ' Next-row peek: the header of the row below the window,
+    ' dimmed, at the bottom of the group - the affordance that
+    ' there is more to browse (rows themselves render only
+    ' inside the window).
+    if m.rowWin + m.ROWS_VIS < m.rowsData.Count() then
+        peek = CreateObject("roSGNode", "Label")
+        peek.translation = [0, m.ROWS_VIS * m.ROW_PITCH]
+        peek.width = 1184
+        peek.height = m.HEADER_H
+        peek.color = "0x8FA3C8FF"
+        peek.font = "font:MediumBoldSystemFont"
+        peek.text = m.rowsData[m.rowWin + m.ROWS_VIS].header
+        inner.AppendChild(peek)
+    end if
+    ' H-3: re-append the focus frame AFTER the cells so a
+    ' neighbouring cell can never paint over its side strips.
+    inner.RemoveChild(frame)
+    inner.AppendChild(frame)
+    positionFrame()
+end sub
+
+' The focus indicator is a FRAME of thin edge rectangles
+' (production build 00017), never a filled rectangle: builds
+' through 00016 drew one solid 224x280 Rectangle over the
+' focused cell, and once it was re-appended above the cells
+' (00016 H-3) it hid the poster art entirely - Skye's "red box
+' covering the selected film". Polish build 00018 gives the
+' frame its premium finish: a soft outer glow outline (2px,
+' 25% alpha, 3px outside the main edge) and a slight scale
+' about the cell's centre, so the focused poster reads as
+' lifted - the art itself is never painted over.
+function buildFocusFrame() as object
+    g = CreateObject("roSGNode", "Group")
+    glow = [
+        [-3, -3, 232, 2],
+        [-3, 280, 232, 2],
+        [-3, -3, 2, 285],
+        [227, -3, 2, 285]
+    ]
+    for each e in glow
+        r = CreateObject("roSGNode", "Rectangle")
+        r.translation = [e[0], e[1]]
+        r.width = e[2]
+        r.height = e[3]
+        r.color = "0xFF313140"
+        g.AppendChild(r)
+    end for
+    edges = [
+        [0, 0, 226, 5],
+        [0, 277, 226, 5],
+        [0, 0, 5, 282],
+        [221, 0, 5, 282]
+    ]
+    for each e in edges
+        r = CreateObject("roSGNode", "Rectangle")
+        r.translation = [e[0], e[1]]
+        r.width = e[2]
+        r.height = e[3]
+        r.color = "0xFF3131FF"
+        g.AppendChild(r)
+    end for
+    g.scaleRotateCenter = [113, 141]
+    g.scale = [1.03, 1.03]
+    return g
+end function
+
+sub positionFrame()
+    if m.frame = invalid or m.rowsData.Count() = 0 then return
+    x = (m.focusCol - m.colWins[m.focusRow]) * m.PITCH_X - 5
+    y = (m.focusRow - m.rowWin) * m.ROW_PITCH + m.HEADER_H - 5
+    m.frame.translation = [x, y]
+end sub
+
+' Move the focus one cell; returns via renderRows() only when a
+' window edge was crossed.
+sub moveFocus(dRow as integer, dCol as integer)
+    if m.rowsData.Count() = 0 then return
+    winChanged = false
+    if dCol <> 0 then
+        nc = m.focusCol + dCol
+        count = m.rowsData[m.focusRow].items.Count()
+        if nc < 0 then nc = 0
+        if nc > count - 1 then nc = count - 1
+        m.focusCol = nc
+        cw = m.colWins[m.focusRow]
+        if nc < cw then
+            m.colWins[m.focusRow] = nc
+            winChanged = true
+        else if nc > cw + m.COLS - 1 then
+            m.colWins[m.focusRow] = nc - m.COLS + 1
+            winChanged = true
+        end if
+    end if
+    if dRow <> 0 then
+        nr = m.focusRow + dRow
+        if nr < 0 then nr = 0
+        if nr > m.rowsData.Count() - 1 then nr = m.rowsData.Count() - 1
+        if nr <> m.focusRow then
+            m.focusRow = nr
+            count = m.rowsData[nr].items.Count()
+            if m.focusCol > count - 1 then m.focusCol = count - 1
+            cw = m.colWins[nr]
+            if m.focusCol < cw then
+                m.colWins[nr] = m.focusCol
+                winChanged = true
+            else if m.focusCol > cw + m.COLS - 1 then
+                m.colWins[nr] = m.focusCol - m.COLS + 1
+                winChanged = true
+            end if
+            if nr < m.rowWin then
+                m.rowWin = nr
+                winChanged = true
+            else if nr > m.rowWin + m.ROWS_VIS - 1 then
+                m.rowWin = nr - m.ROWS_VIS + 1
+                winChanged = true
+            end if
+        end if
+    end if
+    if winChanged then renderRows() else positionFrame()
+    queueHero()
+end sub
+
+sub selectFocused()
+    if m.rowsData.Count() = 0 then return
+    item = m.rowsData[m.focusRow].items[m.focusCol]
+    ' Immediate visible feedback first, before anything that
+    ' can fail downstream: an OK press must always change
+    ' something on screen, even if navigation then fails. The
+    ' "(id N)" sender diagnostic is retired in build 00019
+    ' (hand-off hardware-proven since 00015; owner asked for
+    ' debug text off user screens).
+    m.status.text = "Opening " + item.title + "..."
+    ' Keys are QUOTED on purpose (an unquoted AA literal key is
+    ' stored lowercase on device) - and, since V8, the AA is
+    ' handed to the scene NATIVELY, never FormatJson'd: builds
+    ' 00012/00013 lost this id inside the serialization round
+    ' trip on hardware while every host test passed (V8_NOTES).
+    params = {
+        "videoId": item.videoId,
+        "title": item.title,
+        "isSeries": item.isSeries,
+        "isLive": item.isLive,
+        "liveUrl": item.liveUrl,
+        "cover": item.cover,
+        "background": item.background,
+        "year": item.year
+    }
+    scene = m.top.getScene()
+    if scene = invalid then
+        m.status.text = "Opening failed - please try again."
+        return
+    end if
+    scene.callFunc("navigate", "details", params)
+end sub
+
+' --- hero billboard ----------------------------------------------------------
+' Netflix-style billboard for the focused title (polish
+' build 00018). Focus moves only RECORD the candidate and
+' restart the settle timer; the hero repaints when focus
+' SETTLES (600ms, or immediately for the first paint), so a
+' held-direction scroll never thrashes backdrop loads - the
+' hero steps straight from the title you left to the title
+' you land on. One hero node set is reused throughout; the
+' backdrop loads at the size the service URL already carries
+' for a 1280-wide display. The basic paint uses what the home
+' item already knows (title, year, kind, backdrop); a detail
+' fetch then enriches the meta line (runtime, IMDb, rating,
+' quality) and the synopsis, and is discarded if focus has
+' already moved on.
+
+sub queueHero()
+    if m.rowsData.Count() = 0 then return
+    m.heroItem = m.rowsData[m.focusRow].items[m.focusCol]
+    m.heroTimer.control = "stop"
+    m.heroTimer.control = "start"
+end sub
+
+sub onHeroSettle()
+    if m.heroItem = invalid then return
+    paintHero(m.heroItem)
+    runHeroDetail(m.heroItem.videoId)
+end sub
+
+sub paintHero(item as object)
+    m.heroForId = item.videoId
+    if item.background <> "" then
+        m.heroBackdrop.uri = item.background
+    else if item.cover <> "" then
+        m.heroBackdrop.uri = item.cover
+    end if
+    m.heroTitle.text = item.title
+    parts = []
+    if item.year <> "" then parts.Push(item.year)
+    if item.isLive then
+        parts.Push("Live TV")
+    else if item.isSeries then
+        parts.Push("Series")
+    else
+        parts.Push("Movie")
+    end if
+    m.heroMeta.text = HeroJoin(parts)
+    m.heroDesc.text = ""
+end sub
+
+function HeroJoin(parts as object) as string
+    out = ""
+    for i = 0 to parts.Count() - 1
+        if i > 0 then out += "  " + Chr(8226) + "  "
+        out += parts[i]
+    end for
+    return out
+end function
+
+' The enrichment fetch runs in its own task slot (the same
+' attach-before-RUN, consume-once discipline as runRequest).
+sub runHeroDetail(id as integer)
+    m.heroDetailId = id
+    req = ApiMovieDetail(id, m.token)
+    task = CreateObject("roSGNode", "ApiTask")
+    task.url = req.url
+    task.method = req.method
+    task.body = req.body
+    if req.DoesExist("userAgent") then task.userAgent = req.userAgent
+    if req.DoesExist("headers") and type(req.headers) = "roAssociativeArray" then task.headerJson = FormatJson(req.headers)
+    task.ObserveField("status", "onHeroDetailResult")
+    if m.heroTask <> invalid then m.top.RemoveChild(m.heroTask)
+    m.top.AppendChild(task)
+    task.control = "RUN"
+    m.heroTask = task
+end sub
+
+sub onHeroDetailResult()
+    task = m.heroTask
+    if task = invalid or task.status = "running" then return
+    m.heroTask = invalid
+    m.top.RemoveChild(task)
+    ' Stale guard: focus settled elsewhere while this was in
+    ' flight - the newer hero owns the billboard now.
+    if m.heroItem = invalid or m.heroDetailId <> m.heroForId then return
+    if task.status <> "done" then return
+    data = ParseJsonBody(task.responseBody)
+    if data = invalid or EnvelopeError(data) <> "" then return
+    f = DetailFields(data)
+    if f.name = "" then return
+    parts = []
+    if f.year <> "" then
+        parts.Push(f.year)
+    else if m.heroItem.year <> "" then
+        parts.Push(m.heroItem.year)
+    end if
+    if f.runtime <> "" then parts.Push(f.runtime)
+    if f.vote <> "" then parts.Push("IMDb " + f.vote)
+    ' "rating" is a SCORE (the app labels it "Rating:"),
+    ' never a content classification: before build 00023
+    ' this line called it "Rated", printing a second
+    ' score beside the IMDb one. "Rated" now appears
+    ' only when a real classification exists (f.cert).
+    if f.rating <> "" then parts.Push("Rating " + f.rating)
+    if f.cert <> "" then parts.Push("Rated " + f.cert)
+    if f.watchUhd then
+        parts.Push("UHD")
+    else if f.watchHd then
+        parts.Push("HD")
+    else if f.watchSd then
+        parts.Push("SD")
+    end if
+    if m.heroItem.isLive then
+        parts.Push("Live TV")
+    else if m.heroItem.isSeries then
+        parts.Push("Series")
+    else
+        parts.Push("Movie")
+    end if
+    m.heroMeta.text = HeroJoin(parts)
+    if f.description <> "" then m.heroDesc.text = f.description
+    if f.backdrop <> "" then m.heroBackdrop.uri = f.backdrop
+end sub
+
+' --- keys ------------------------------------------------------------------
+' "options" (*) is deliberately NOT handled here: it bubbles
+' to the scene, which opens quick search (production build
+' 00017). Left at the wall's left edge opens the side menu.
+'
+' Held directions (TIMER-DRIVEN - see lib/Scroll.brs for
+' why the 00018 repeat-event model was wrong on hardware;
+' hold-delay model build 00022): press=true takes the
+' first step and starts the glide Timer; ticks step only
+' after the key has been held past the hold delay, then
+' at the fixed step pace; press=false stops the Timer.
+' A tap is exactly one step by construction. Repeat press
+' events, if any arrive, are recognised by the machine
+' and ignored - they can never double-step.
+
+' Kill any running glide (release handled separately in
+' onKeyEvent; this is for cancels: dialogs, navigation,
+' the screen being hidden).
+sub stopScroll()
+    ScrollCancel(m.scroll)
+    if m.scrollTimer <> invalid then m.scrollTimer.control = "stop"
+end sub
+
+sub onScrollVisibility()
+    if not m.top.visible then stopScroll()
+end sub
+
+sub onScrollTick()
+    dir = ScrollTick(m.scroll, ScrollTimerMs())
+    if dir = "" then return
+    stepOnce(dir)
+end sub
+
+' Exactly one cell of movement in a direction - the unit
+' the press takes immediately and the Timer repeats.
+sub stepOnce(dir as string)
+    if dir = "left" then
+        if m.focusCol > 0 then moveFocus(0, -1)
+    else if dir = "right" then
+        moveFocus(0, 1)
+    else if dir = "up" then
+        moveFocus(-1, 0)
+    else if dir = "down" then
+        moveFocus(1, 0)
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then
+        ' The release of the held direction stops the glide
+        ' (within one tick - the Timer is stopped outright).
+        if ScrollPressEnd(m.scroll, key) then m.scrollTimer.control = "stop"
+        return false
+    end if
+    if key = "left" or key = "right" or key = "up" or key = "down" then
+        if ScrollPressStart(m.scroll, key) = "step" then
+            ' A FRESH press (or a direction switch): the only
+            ' place the left-edge menu may open - a hold that
+            ' glides to the edge, and every Timer tick, stop
+            ' at the edge instead of yanking the drawer open.
+            if key = "left" and m.focusCol = 0 then
+                stopScroll()
+                scene = m.top.getScene()
+                if scene <> invalid then scene.callFunc("openSideMenu")
+                return true
+            end if
+            stepOnce(key)
+            m.scrollTimer.control = "start"
+        end if
+        ' "none" = a repeat press event mid-hold: swallowed;
+        ' the Timer is already stepping at the fixed cadence.
+        return true
+    end if
+    if key = "OK" then
+        stopScroll()
+        if m.loadFailed then
+            loadHome()
+        else
+            selectFocused()
+        end if
+        return true
+    end if
+    return false
+end function

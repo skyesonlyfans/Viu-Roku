@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="HomeScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/HomeScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <!-- Hero billboard (polish build 00018): full-bleed
+         backdrop for the focused title, darkened into the
+         background for text legibility, then title / meta
+         / synopsis. The darkening is a BAKED gradient PNG
+         since build 00023 (assets-src/bake_gradients.py):
+         the 00018 version faked it with seven flat alpha
+         rectangles at hard steps, which the owner saw as
+         chunky vertical banding across the backdrop. A
+         256-step smoothstep ramp cannot band. -->
+    <Poster id="heroBackdrop" width="1280" height="296" loadDisplayMode="scaleToZoom" />
+    <Poster id="heroGradient" width="1280" height="296" uri="pkg:/images/grad_hero.png" />
+    <Label id="logo" text="VIU" translation="[48,24]" width="120" height="40"
+           color="#FF3131" font="font:MediumBoldSystemFont" />
+    <Label id="searchHint" text="* Search" translation="[1052,24]" width="180" height="24"
+           horizAlign="right" color="#8FA3C8" font="font:SmallSystemFont" />
+    <Label id="heroTitle" translation="[48,84]" width="760" height="56"
+           color="#FFFFFF" font="font:LargeBoldSystemFont" text=""
+           ellipsizeMode="on" />
+    <Label id="heroMeta" translation="[48,148]" width="760" height="28"
+           color="#E8EEF8" font="font:SmallBoldSystemFont" text=""
+           ellipsizeMode="on" />
+    <Label id="heroDesc" translation="[48,184]" width="660" height="72"
+           color="#C9D4E8" font="font:SmallSystemFont" wrap="true" text="" />
+    <Group id="rowsGroup" translation="[48,312]" />
+    <Timer id="heroTimer" duration="0.6" repeat="false" />
+    <!-- Held-scroll glide timer (build 00021): while a
+         direction is held, this fires the steps - the key
+         events themselves cannot be trusted to repeat.
+         Duration mirrors ScrollTimerMs() (50 ms ticks;
+         the hold delay and step pace live in lib/Scroll.brs). -->
+    <Timer id="scrollTimer" duration="0.05" repeat="true" />
+    <!-- Status gets its OWN band (build 00023): it used
+         to share the footer line (y696) with the credit,
+         so a long status ("Opening...") crowded the
+         credit zone. It now sits in the dead band between
+         the rows window and the footer, right-aligned,
+         never over the credit. -->
+    <Label id="homeStatus" translation="[628,664]" width="604" height="20"
+           horizAlign="right" color="#8FA3C8" font="font:SmallSystemFont"
+           ellipsizeMode="on" text="Loading..." />
+    <Label id="credit" translation="[48,696]" width="620" height="20"
+           color="#5F7194" font="font:SmallSystemFont"
+           text="Created by @SkyeProbably on Instagram" />
+  </children>
+</component>

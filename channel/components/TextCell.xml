@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="TextCell" extends="Group">
+  <script type="text/brightscript" uri="pkg:/components/TextCell.brs" />
+  <interface>
+    <field id="titleText" type="string" onChange="onTitle" />
+  </interface>
+  <children>
+    <Rectangle id="tile" width="216" height="272" color="0x1C2947FF" />
+    <Label id="cellTitle" translation="[12,84]" width="192" height="104"
+           color="0xFFFFFF" font="font:MediumSystemFont" wrap="true"
+           horizAlign="center" text="" />
+  </children>
+</component>

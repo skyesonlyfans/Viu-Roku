@@ -1,0 +1,14 @@
+<!--
+FIXTURE: tmdb_embed_rakan_legacy_vidsrccc.html.txt
+Provenance: LIVE fetch attempt, Fri 2026-11-27, of the FORMER Rakan
+  resolver, commented out in TMDB-Player webpage/script.js line 28
+  (replaced by vixsrc.to in the current code):
+    movie: https://vidsrc.cc/v2/embed/movie/693134 (Dune: Part Two)
+  Result: HTTP 403 (access denied) from the fetching service; no body
+  captured (this fixture is intentionally body-less).
+Verdict evidence: EXCLUDE / not in the repo's active server list.
+  Documented extraction (videogatherer VidsrcCC source) is a 3-step
+  API flow whose request parameters are RC4-encrypted - not a plain
+  page scrape - and the source is flagged "Not Maintained" upstream.
+  See research/TMDB_FALLBACK_DESIGN.md.
+-->

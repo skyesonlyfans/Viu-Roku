@@ -1,0 +1,18 @@
+<!--
+FIXTURE: tmdb_embed_naafiri_vidfast.html.txt
+Provenance: LIVE capture, Fri 2026-11-27, via page-fetch of the
+  Naafiri (VidFast) player page, repo pattern from TMDB-Player
+  webpage/script.js server 5:
+    movie: https://vidfast.vc/movie/693134         (Dune: Part Two)
+  The fetch returned only the bare player chrome below (timestamps,
+  no stream URL, no text content).
+Verdict evidence: EXCLUDE for Roku. Documented extraction
+  (MediaVanced sites/vidfast.py, Tier 1) requires Cloudflare bypass
+  (cloudscraper), extracting an encrypted blob from the page, then
+  AES-256-CBC encrypt + XOR + custom base64 to build a two-stage API
+  request. BrightScript has no AES-CBC primitive and cannot run the
+  Cloudflare challenge. See research/TMDB_FALLBACK_DESIGN.md.
+-->
+00:00
+
+00:00

@@ -1,0 +1,7 @@
+# V6 queue — items waiting on Skye's V5.1 hardware test
+Do not repackage until her result lands; then fold in what applies.
+
+## From the APK evidence analyst (apk/V5_EVIDENCE.md, 2026-11-26)
+1. **STRUCK 2026-11-26 (correction, apk/V6_DETAIL_FLOW.md):** an earlier read claimed the detail record carries stream URLs in `uhd`/`hd`/`sd`. Instruction-level trace proves those fields are "1"/"0" availability FLAGS (the app parses them with Integer.valueOf() to gate its WATCH NOW buttons; DetailsToPlayerTransition copies only VideoLinks fields to the player). The ONLY playable URLs are VideoLinks `sd_link`/`hd_link`/`uhd_link`. Do NOT implement a detail-record URL fallback — it would queue the string "1" as a stream URL. If a links reply is empty, the defect is in the links fetch itself (see the ApiTask RetainBodyOnError/failure-reason work in V6).
+2. Confirmed, no action: replies are bare (no wrappers — proven at instruction level); `code` is the ONLY id field on Video; series-links order is `{code}/{season}/{episode}/{token}` (assumption resolved); seasons/v2 live shape is the `{seasons, serie_name, serie_backdrop, serie_overview}` object (parser already tolerates it); subtitle objects use capitalised `URL` + `display_language` / `file_name` / `iso_lang` (extractor already reads `URL` first); home rows are a bare array of `{header, highlight, items}`.
+3. Nice-to-have parity: the app styles rows with `highlight == 1` differently (alternate header styling) and appends a synthetic Preferences row after the API rows.

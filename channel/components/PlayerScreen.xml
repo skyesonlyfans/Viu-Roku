@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PlayerScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/PlayerScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TmdbFallback.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/PlayerPanel.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+  <children>
+    <!-- enableUI="false" (build 00020): the custom control
+         panel below is the ONE playback UI; the native
+         trickplay UI never competes with it.
+         FOCUS (build 00023, the headline fix): the Video
+         node is NEVER given focus. A focused Video node
+         consumes the D-pad/transport keys in its own
+         internal handlers - even with its UI disabled -
+         so in builds up to 00022 the panel rendered but
+         Left/Right never reached this screen's onKeyEvent
+         and the selection could not move ("I can't select
+         any options in the menu"). Focus lives on THIS
+         SCREEN for the whole session; the only child that
+         ever takes focus is the subtitle list while its
+         menu is open, and it hands focus back to the
+         screen. See PlayerScreen.brs onFocusChanged. -->
+    <Video id="video" width="1280" height="720" enableUI="false"
+           enableTrickPlay="true" />
+    <Timer id="historyTimer" duration="15" repeat="true" />
+    <Timer id="panelTimer" duration="1" repeat="true" />
+    <!-- Scrub glide timer (build 00023): while a scrub
+         direction is held, 50 ms ticks feed lib/Scroll.brs
+         exactly like the poster walls' held scrolling. -->
+    <Timer id="scrubTimer" duration="0.05" repeat="true" />
+    <Timer id="flashTimer" duration="0.7" repeat="false" />
+    <Label id="playerStatus" translation="[48,628]" width="1184" height="26"
+           color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+    <!-- Centre-screen play/pause flash (build 00023): a
+         baked radial disc with the state glyph, shown for
+         a beat on every OBSERVED play/pause transition. -->
+    <Group id="centreFlash" visible="false">
+      <Poster id="flashDisc" translation="[520,240]" width="240" height="240"
+              uri="pkg:/images/grad_disc.png" />
+      <Poster id="flashGlyph" translation="[580,300]" width="120" height="120"
+              uri="pkg:/images/glyph_play.png" />
+    </Group>
+    <!-- Control panel (build 00020; input model 00021,
+         refined 00022; BEAUTIFIED 00023 in the Netflix
+         shape): a baked full-width bottom scrim (smooth
+         gradient PNG, never a flat rect), a title block
+         with a LIVE badge slot, the seek bar as its own
+         focusable row (buffered layer where the node
+         exposes it, progress, thumb, elapsed/remaining
+         readouts), and a centred icon+label control row.
+         The SIX button slots are static nodes painted and
+         re-centred in code; the seek bar is NOT a slot -
+         it is the wide row above them, highlighted in
+         place when focused. -->
+    <Group id="panelGroup" visible="false">
+      <Poster id="panelScrim" translation="[0,380]" width="1280" height="340"
+              uri="pkg:/images/grad_player.png" />
+      <Rectangle id="liveBadge" translation="[72,450]" width="62" height="28"
+                 color="0xFF3131FF" visible="false" />
+      <Label id="liveBadgeTxt" translation="[72,450]" width="62" height="28"
+             horizAlign="center" vertAlign="center" color="#FFFFFF"
+             font="font:SmallBoldSystemFont" text="LIVE" visible="false" />
+      <Label id="panelTitle" translation="[72,444]" width="1000" height="42"
+             color="#FFFFFF" font="font:MediumBoldSystemFont" text="" ellipsizeMode="on" />
+      <Label id="panelInfo" translation="[72,490]" width="1136" height="26"
+             color="#C9D4E8" font="font:SmallSystemFont" text="" ellipsizeMode="on" />
+      <Label id="panelScrub" translation="[322,520]" width="636" height="30"
+             horizAlign="center" color="#FFFFFF"
+             font="font:MediumBoldSystemFont" text="" visible="false" />
+      <Rectangle id="barFocus" translation="[66,554]" width="1148" height="22"
+                 color="0xFF313133" visible="false" />
+      <Rectangle id="progTrack" translation="[72,560]" width="1136" height="10"
+                 color="0x3A4763FF" />
+      <Rectangle id="progBuffer" translation="[72,560]" width="0" height="10"
+                 color="0x71809EFF" visible="false" />
+      <Rectangle id="progFill" translation="[72,560]" width="0" height="10"
+                 color="0xFF3131FF" />
+      <Rectangle id="progThumb" translation="[64,555]" width="16" height="20"
+                 color="0xFFFFFFFF" visible="false" />
+      <Label id="panelTime" translation="[72,584]" width="320" height="24"
+             color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Label id="panelTimeR" translation="[888,584]" width="320" height="24"
+             horizAlign="right" color="#C9D4E8" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlBg0" translation="[72,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlGlyph0" translation="[118,630]" width="48" height="48" />
+      <Label id="ctrlTxt0" translation="[72,682]" width="140" height="18"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlBg1" translation="[224,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlGlyph1" translation="[270,630]" width="48" height="48" />
+      <Label id="ctrlTxt1" translation="[224,682]" width="140" height="18"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlBg2" translation="[376,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlGlyph2" translation="[422,630]" width="48" height="48" />
+      <Label id="ctrlTxt2" translation="[376,682]" width="140" height="18"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlBg3" translation="[528,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlGlyph3" translation="[574,630]" width="48" height="48" />
+      <Label id="ctrlTxt3" translation="[528,682]" width="140" height="18"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlBg4" translation="[680,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlGlyph4" translation="[726,630]" width="48" height="48" />
+      <Label id="ctrlTxt4" translation="[680,682]" width="140" height="18"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlBg5" translation="[832,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlGlyph5" translation="[878,630]" width="48" height="48" />
+      <Label id="ctrlTxt5" translation="[832,682]" width="140" height="18"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+    </Group>
+    <!-- Subtitle menu (build 00020): opened from the panel's
+         Subtitles control. Lists the tracks the current
+         stream actually exposes (sidecars from the links
+         payload + the Video node's own track list); when
+         there are none, subEmpty says so instead. Its list
+         is the one child that takes focus in this screen,
+         and only while the menu is open. -->
+    <Group id="subPanel" visible="false">
+      <Rectangle translation="[880,120]" width="352" height="480" color="0x101A30F2" />
+      <Label translation="[904,140]" width="304" height="28"
+             color="#FFFFFF" font="font:MediumBoldSystemFont" text="Subtitles" />
+      <LabelList id="subList" translation="[904,180]" width="304" height="360"
+                 itemSize="[304,44]" itemSpacing="[0,4]" />
+      <Label id="subEmpty" translation="[904,180]" width="304" height="100"
+             color="#C9D4E8" font="font:SmallSystemFont" wrap="true"
+             text="No subtitles available for this stream." visible="false" />
+      <Label translation="[904,556]" width="304" height="24"
+             color="#8FA3C8" font="font:SmallSystemFont"
+             text="OK selects - Back closes" />
+    </Group>
+  </children>
+</component>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PosterCell" extends="Group">
+  <script type="text/brightscript" uri="pkg:/components/PosterCell.brs" />
+  <interface>
+    <field id="posterUrl" type="string" onChange="onPoster" />
+    <field id="titleText" type="string" onChange="onTitle" />
+  </interface>
+  <children>
+    <Rectangle id="tile" width="216" height="272" color="0x16203AFF" />
+    <Poster id="poster" translation="[6,6]" width="204" height="230"
+            loadDisplayMode="scaleToZoom" />
+    <Label id="cellTitle" translation="[6,244]" width="204" height="26"
+           color="0xE8EEF8FF" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+  </children>
+</component>

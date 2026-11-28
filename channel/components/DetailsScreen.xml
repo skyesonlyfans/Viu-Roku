@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="DetailsScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/DetailsScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TmdbFallback.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Lists.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/EpFavs.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF" />
+    <Poster id="backdrop" width="1280" height="720" opacity="0.35" loadDisplayMode="scaleToZoom" />
+    <!-- Baked gradient PNGs since build 00023 (were flat
+         alpha rectangles): smooth ramps, no banding. -->
+    <Poster id="titleScrim" translation="[284,44]" width="952" height="224" uri="pkg:/images/grad_details_title.png" />
+    <Poster id="lowerScrim" translation="[36,340]" width="1208" height="372" uri="pkg:/images/grad_details_lower.png" />
+    <Rectangle id="coverMatte" translation="[43,55]" width="230" height="330" color="0x1B2745FF" />
+    <Poster id="cover" translation="[48,60]" width="220" height="320" loadDisplayMode="scaleToZoom" />
+    <Label id="titleLabel" translation="[300,60]" width="920" height="52"
+           color="#FFFFFF" font="font:LargeBoldSystemFont" text=""
+           ellipsizeMode="on" />
+    <Label id="metaLabel" translation="[300,120]" width="920" height="30"
+           color="#D7E0F0" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+    <Label id="descLabel" translation="[300,160]" width="920" height="130"
+           color="#C9D4E8" font="font:SmallSystemFont" wrap="true" text="" />
+    <LayoutGroup id="actions" translation="[300,310]" layoutDirection="horiz"
+                 itemSpacings="[12]">
+      <Button id="playBtn" minWidth="180" height="52" text="Play"
+              showFocusFootprint="true" />
+      <Button id="favBtn" minWidth="220" height="52" text="Add to Favorites"
+              showFocusFootprint="true" />
+      <Button id="listBtn" minWidth="230" height="52" text="Add to List"
+              showFocusFootprint="true" />
+    </LayoutGroup>
+    <!-- Episode picker geometry (production build 00017): the
+         heads sat at y352 while the actions row runs to y362,
+         so the picker overlapped the buttons. Heads now start
+         at y372, lists at y404 - clear of the actions row;
+         the lists now end the content above detailStatus. -->
+    <Label id="seasonHead" translation="[48,372]" width="300" height="28"
+           color="#8FA3C8" font="font:SmallBoldSystemFont" text="" />
+    <LabelList id="seasonList" translation="[48,404]" height="100" itemSize="[300,44]"
+               itemSpacing="[0,6]" />
+    <Label id="episodeHead" translation="[380,372]" width="500" height="28"
+           color="#8FA3C8" font="font:SmallBoldSystemFont" text="" />
+    <LabelList id="episodeList" translation="[380,404]" height="100" itemSize="[560,44]"
+               itemSpacing="[0,6]" />
+    <Label id="detailStatus" translation="[48,670]" width="1184" height="26"
+           color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="Loading..." />
+  </children>
+</component>

@@ -1,0 +1,19 @@
+<!--
+FIXTURE: tmdb_embed_ryze_vidlink.html.txt
+Provenance: LIVE capture, Fri 2026-11-27, via page-fetch of the Ryze
+  (VidLink) player pages, repo patterns from TMDB-Player
+  webpage/script.js server 6:
+    movie:   https://vidlink.pro/movie/693134      (Dune: Part Two)
+    episode: https://vidlink.pro/tv/1399/1/1       (Breaking Bad S1E1)
+  Both returned the identical JS-shell text below; a find for "m3u8"
+  in the movie page returned no matches.
+Verdict evidence: WEB-EMBED-ONLY for Roku. The stream is obtained by
+  the page's JS/WASM calling an encrypted API (XSalsa20-Poly1305 /
+  AES-encrypted media id + timestamp; third-party decryptor projects),
+  and returned sources are origin-gated proxy playlists
+  (requiresProxy; non-vidlink Origin gets 403). No stream URL exists
+  in the fetched page. See research/TMDB_FALLBACK_DESIGN.md.
+-->
+VidLink
+
+Fetching Data, Please wait....
