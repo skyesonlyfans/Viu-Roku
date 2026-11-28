@@ -36,6 +36,9 @@ sub init()
     ' Manual grid state. The same spacing rhythm as Home
     ' (build 00025 sizes: 188px horizontal pitch, 12px
     ' gutters, 176x220 tiles) so every wall breathes alike.
+    ' Build 00028: poster cells are pure poster now (no
+    ' backing, no under-title - the Details page names the
+    ' title); the footprint and pitches are unchanged.
     m.COLS = 6
     m.PAGE = 12
     m.PITCH_X = 188
@@ -55,6 +58,21 @@ sub init()
     m.top.ObserveField("focusedChild", "onFocusChanged")
 end sub
 
+' Grid title fit (build 00027, lib/TextFit.brs): list
+' names are capped at 60 chars by lib/Lists.brs, but a
+' 60-char name (or a long "Results for: " heading) can
+' still overflow the 900px Large title box under the
+' estimator, so the title steps Large -> Medium when
+' the estimate overflows. Every title write goes here.
+sub setGridTitle(text as string)
+    m.title.text = text
+    if TextFitGridTitlePx(text) = TextFitMediumPx() then
+        m.title.font = "font:MediumBoldSystemFont"
+    else
+        m.title.font = "font:LargeBoldSystemFont"
+    end if
+end sub
+
 function setParams(params as object) as void
     ' CI-scan reads (V8): params arrive natively, and these
     ' getters find the keys in any case flavour (Parser
@@ -65,16 +83,16 @@ function setParams(params as object) as void
         if q <> "" then
             runSearch(q)
         else
-            m.title.text = "Search"
+            setGridTitle("Search")
             m.status.text = "Press * to search."
             setItems([], "")
         end if
     else if m.mode = "lists" then
-        m.title.text = "My Lists"
+        setGridTitle("My Lists")
         loadListsView()
     else if m.mode = "listitems" then
         m.listName = GetStrCI(params, "listName")
-        m.title.text = m.listName
+        setGridTitle(m.listName)
         loadListItems()
     end if
 end function
@@ -84,7 +102,7 @@ end function
 ' stacking a second grid screen.
 function runSearch(query as string) as void
     m.mode = "search"
-    m.title.text = "Results for: " + query
+    setGridTitle("Results for: " + query)
     m.status.text = "Searching..."
     runRequest(ApiSearch(query, m.token), "onVideosResult")
 end function
@@ -175,7 +193,6 @@ sub renderGrid()
             cell.translation = [x, y]
             inner.AppendChild(cell)
             cell.posterUrl = item.cover
-            cell.titleText = item.title
             if item.DoesExist("resumePos") then cell.progress = ResumeFraction(item.resumePos, item.resumeDur)
         end if
     end for
@@ -404,7 +421,7 @@ sub onListNameDone()
             if r.ok then
                 ListsSave(lists)
                 m.listName = name
-                m.title.text = name
+                setGridTitle(name)
                 loadListItems()
             end if
             m.status.text = r.msg

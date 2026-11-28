@@ -49,74 +49,98 @@
               uri="pkg:/images/glyph_play.png" />
     </Group>
     <!-- Control panel (build 00020; input model 00021,
-         refined 00022; BEAUTIFIED 00023 in the Netflix
-         shape): a baked full-width bottom scrim (smooth
-         gradient PNG, never a flat rect), a title block
-         with a LIVE badge slot, the seek bar as its own
-         focusable row (buffered layer where the node
-         exposes it, progress, thumb, elapsed/remaining
-         readouts), and a centred icon+label control row.
-         The SIX button slots are static nodes painted and
-         re-centred in code; the seek bar is NOT a slot -
-         it is the wide row above them, highlighted in
-         place when focused. -->
+         refined 00022; shape 00023; REDESIGNED FLAT in
+         build 00026, Apple TV / Netflix style): NO scrim,
+         NO background panel, NO pill buttons - the owner
+         called the 00025 glass shadow band "terrible" and
+         ordered it removed. The controls float directly
+         over the video: a clean title block at the TOP
+         LEFT (with the LIVE badge slot), ONE thin seek
+         bar (4px) spanning the width near the bottom with
+         a small round knob, elapsed/remaining readouts
+         under its ends, and a flat icon+label control row
+         under that. Focus is shown WITHOUT backgrounds:
+         the focused control's glyph grows a step and
+         turns white and a 32x3 accent underline appears
+         under its label; the focused seek bar's ONLY cue
+         is its knob (build 00027 round 2, Skye-ordered:
+         the 00026 3px accent underline under the bar sat
+         8px below the 4px bar itself and the pair read
+         on her TV as one broken DOUBLE red line, so the
+         underline node is deleted - the bar is a single
+         line and the knob alone carries bar focus). There is
+         deliberately NO text-legibility scrim either -
+         the type is white/bold over the video, exactly
+         as the brief's default. The SIX control slots are
+         static nodes painted and re-centred in code; the
+         seek bar is NOT a slot - it is the wide row above
+         them, highlighted in place when focused. -->
     <Group id="panelGroup" visible="false">
-      <Poster id="panelScrim" translation="[0,380]" width="1280" height="340"
-              uri="pkg:/images/grad_glass_player.png" />
-      <Rectangle id="liveBadge" translation="[72,450]" width="62" height="28"
+      <Rectangle id="liveBadge" translation="[72,45]" width="62" height="26"
                  color="0xC1121FFF" visible="false" />
-      <Label id="liveBadgeTxt" translation="[72,450]" width="62" height="28"
+      <Label id="liveBadgeTxt" translation="[72,45]" width="62" height="26"
              horizAlign="center" vertAlign="center" color="#FFFFFF"
              font="font:SmallBoldSystemFont" text="LIVE" visible="false" />
-      <Label id="panelTitle" translation="[72,444]" width="1000" height="42"
+      <Label id="panelTitle" translation="[72,40]" width="1000" height="36"
              color="#FFFFFF" font="font:MediumBoldSystemFont" text="" ellipsizeMode="on" />
-      <Label id="panelInfo" translation="[72,490]" width="1136" height="26"
+      <Label id="panelInfo" translation="[72,82]" width="1136" height="24"
              color="#C9D4E8" font="font:SmallSystemFont" text="" ellipsizeMode="on" />
-      <Label id="panelScrub" translation="[322,520]" width="636" height="30"
+      <!-- Scrub preview label (build 00027 round 2): no
+           longer centred mid-screen - 260 wide, centred
+           over the KNOB: paintPanel sets its x per paint
+           (clamped to the bar's span) at this same y548,
+           so the "Jump to ..." text sits above the knob. -->
+      <Label id="panelScrub" translation="[72,548]" width="260" height="30"
              horizAlign="center" color="#FFFFFF"
              font="font:MediumBoldSystemFont" text="" visible="false" />
-      <Rectangle id="barFocus" translation="[66,554]" width="1148" height="22"
-                 color="0xC1121F33" visible="false" />
-      <Rectangle id="progTrack" translation="[72,560]" width="1136" height="10"
+      <Rectangle id="progTrack" translation="[72,586]" width="1136" height="4"
                  color="0x3A4763FF" />
-      <Rectangle id="progBuffer" translation="[72,560]" width="0" height="10"
+      <Rectangle id="progBuffer" translation="[72,586]" width="0" height="4"
                  color="0x71809EFF" visible="false" />
-      <Rectangle id="progFill" translation="[72,560]" width="0" height="10"
+      <Rectangle id="progFill" translation="[72,586]" width="0" height="4"
                  color="0xC1121FFF" />
-      <!-- Round seek knob (build 00025): a baked glass-red
-           disc (knob.png); paintPanel centres it on the
-           fill edge and grows it while scrubbing. It was a
-           16x20 white Rectangle - the "small white square
-           block" in the owner's photo of the 00024 player. -->
-      <Poster id="progThumb" translation="[61,547]" width="26" height="26"
+      <!-- Small round seek knob (baked red disc, knob.png;
+           20px when the bar is focused, 22px while
+           scrubbing - build 00026 shrank the 00025 26/32px
+           sizes, build 00027 round 2 made the knob the
+           bar's ONLY focus cue and centred it on the bar
+           centre line y588): paintPanel centres it on the
+           fill edge. -->
+      <Poster id="progThumb" translation="[62,578]" width="20" height="20"
               uri="pkg:/images/knob.png" visible="false" />
-      <Label id="panelTime" translation="[72,584]" width="320" height="24"
+      <Label id="panelTime" translation="[72,600]" width="320" height="22"
              color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Label id="panelTimeR" translation="[888,584]" width="320" height="24"
+      <Label id="panelTimeR" translation="[888,600]" width="320" height="22"
              horizAlign="right" color="#C9D4E8" font="font:SmallSystemFont" text="" />
-      <Poster id="ctrlBg0" translation="[72,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
-      <Poster id="ctrlGlyph0" translation="[118,630]" width="48" height="48" />
-      <Label id="ctrlTxt0" translation="[72,682]" width="140" height="18"
+      <!-- Flat control slots (build 00026): glyph + label
+           only, plus the focus underline rectangle. Label
+           fit: the slot is 140 wide at SmallSystemFont;
+           the longest control label is "Subtitles"
+           (9 glyphs, ~108px at that face) - pinned by the
+           build26 label-fit stage in tests/run_tests.sh. -->
+      <Rectangle id="ctrlFocus0" translation="[126,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph0" translation="[122,626]" width="40" height="40" />
+      <Label id="ctrlTxt0" translation="[72,672]" width="140" height="20"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Poster id="ctrlBg1" translation="[224,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
-      <Poster id="ctrlGlyph1" translation="[270,630]" width="48" height="48" />
-      <Label id="ctrlTxt1" translation="[224,682]" width="140" height="18"
+      <Rectangle id="ctrlFocus1" translation="[278,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph1" translation="[274,626]" width="40" height="40" />
+      <Label id="ctrlTxt1" translation="[224,672]" width="140" height="20"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Poster id="ctrlBg2" translation="[376,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
-      <Poster id="ctrlGlyph2" translation="[422,630]" width="48" height="48" />
-      <Label id="ctrlTxt2" translation="[376,682]" width="140" height="18"
+      <Rectangle id="ctrlFocus2" translation="[430,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph2" translation="[426,626]" width="40" height="40" />
+      <Label id="ctrlTxt2" translation="[376,672]" width="140" height="20"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Poster id="ctrlBg3" translation="[528,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
-      <Poster id="ctrlGlyph3" translation="[574,630]" width="48" height="48" />
-      <Label id="ctrlTxt3" translation="[528,682]" width="140" height="18"
+      <Rectangle id="ctrlFocus3" translation="[582,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph3" translation="[578,626]" width="40" height="40" />
+      <Label id="ctrlTxt3" translation="[528,672]" width="140" height="20"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Poster id="ctrlBg4" translation="[680,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
-      <Poster id="ctrlGlyph4" translation="[726,630]" width="48" height="48" />
-      <Label id="ctrlTxt4" translation="[680,682]" width="140" height="18"
+      <Rectangle id="ctrlFocus4" translation="[734,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph4" translation="[730,626]" width="40" height="40" />
+      <Label id="ctrlTxt4" translation="[680,672]" width="140" height="20"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Poster id="ctrlBg5" translation="[832,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
-      <Poster id="ctrlGlyph5" translation="[878,630]" width="48" height="48" />
-      <Label id="ctrlTxt5" translation="[832,682]" width="140" height="18"
+      <Rectangle id="ctrlFocus5" translation="[886,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph5" translation="[882,626]" width="40" height="40" />
+      <Label id="ctrlTxt5" translation="[832,672]" width="140" height="20"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
     </Group>
     <!-- Subtitle menu (build 00020): opened from the panel's
@@ -126,16 +150,37 @@
          there are none, subEmpty says so instead. Its list
          is the one child that takes focus in this screen,
          and only while the menu is open. -->
+    <!-- Subtitle menu card (build 00026): a small clean
+         card, Apple TV style - near-solid dark, rounded
+         corners (baked sub_card.png, assets-src/
+         bake_sub_card.py) - replacing the 00025 glass
+         panel (352x480). Compact 320x408 at the top
+         right. Label fit: rows are 272 wide at the
+         LabelList default small face; a language name
+         plus the checkmark prefix ("<check> " + name,
+         ~2 glyphs) fits ~24 glyphs - pinned by the
+         build26 label-fit stage. -->
     <Group id="subPanel" visible="false">
-      <Poster translation="[880,120]" width="352" height="480" uri="pkg:/images/glass_panel.png" />
-      <Label translation="[904,140]" width="304" height="28"
+      <Poster id="subCard" translation="[888,88]" width="320" height="408" uri="pkg:/images/sub_card.png" />
+      <Label translation="[912,108]" width="272" height="28"
              color="#FFFFFF" font="font:MediumBoldSystemFont" text="Subtitles" />
-      <LabelList id="subList" translation="[904,180]" width="304" height="360"
-                 itemSize="[304,44]" itemSpacing="[0,4]" />
-      <Label id="subEmpty" translation="[904,180]" width="304" height="100"
+      <!-- Build 00027 round 2 (Skye-ordered): the list is
+           CONTAINED - height is exactly 7 rows
+           (7*40 + 6*2 = 292, so it ends at y440, a clean
+           16px above the footer hint at y456) and the
+           clippingRect hard-clips rendering to that same
+           viewport on any firmware (the LabelList still
+           scrolls natively within it). On her TV a
+           14+-track title rendered rows BELOW the card
+           (card ends y496) spilling over the video and
+           reaching the hint; both are now impossible by
+           geometry. -->
+      <LabelList id="subList" translation="[912,148]" width="272" height="292"
+                 itemSize="[272,40]" itemSpacing="[0,2]" clippingRect="[0,0,272,292]" />
+      <Label id="subEmpty" translation="[912,148]" width="272" height="100"
              color="#C9D4E8" font="font:SmallSystemFont" wrap="true"
              text="No subtitles available for this stream." visible="false" />
-      <Label translation="[904,556]" width="304" height="24"
+      <Label translation="[912,456]" width="272" height="22"
              color="#8FA3C8" font="font:SmallSystemFont"
              text="OK selects - Back closes" />
     </Group>

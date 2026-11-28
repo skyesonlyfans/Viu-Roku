@@ -15,8 +15,8 @@ echo "bsc: 0 errors"
 
 echo "== library logic tests"
 cp channel/components/lib/*.brs tests/
-OUT=$(npx -y brs tests/test_lib.brs tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/Scroll.brs tests/EpFavs.brs tests/PlayerPanel.brs tests/Epg.brs tests/Premium.brs 2>/dev/null | grep -v "^npm" || true)
-rm -f tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/Scroll.brs tests/EpFavs.brs tests/PlayerPanel.brs tests/Epg.brs tests/Premium.brs
+OUT=$(npx -y brs tests/test_lib.brs tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/Scroll.brs tests/EpFavs.brs tests/PlayerPanel.brs tests/Epg.brs tests/Premium.brs tests/TextFit.brs tests/SeasonHover.brs 2>/dev/null | grep -v "^npm" || true)
+rm -f tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/Scroll.brs tests/EpFavs.brs tests/PlayerPanel.brs tests/Epg.brs tests/Premium.brs tests/TextFit.brs tests/SeasonHover.brs
 echo "$OUT"
 if echo "$OUT" | grep -q "^FAIL:"; then
     echo "TEST RUN FAILED"
@@ -98,7 +98,7 @@ echo "== V6 contract: detail quality fields are flags, never URLs (tests/test_v6
 # the stages above: a failure here fails the run.
 cp channel/components/lib/*.brs tests/
 V6OUT=$(npx -y brs tests/test_v6_detail_flags.brs tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs 2>/dev/null | grep -v "^npm" || true)
-rm -f tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/PlayerPanel.brs
+rm -f tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/PlayerPanel.brs tests/TextFit.brs tests/SeasonHover.brs
 echo "$V6OUT"
 if echo "$V6OUT" | grep -q "^FAIL:"; then
     echo "V6 FLAGS CONTRACT FAILED"
@@ -118,7 +118,7 @@ echo "== EPG library: guide parsing and time math (tests/test_epg.brs, build 000
 # the build VM, and the fixture says so in the test header).
 cp channel/components/lib/*.brs tests/
 EPGOUT=$(npx -y brs tests/test_epg.brs tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Epg.brs 2>/dev/null | grep -v "^npm" || true)
-rm -f tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/Epg.brs tests/PlayerPanel.brs
+rm -f tests/Config.brs tests/ApiUrls.brs tests/Parser.brs tests/Session.brs tests/TmdbFallback.brs tests/Lists.brs tests/Epg.brs tests/PlayerPanel.brs tests/TextFit.brs tests/SeasonHover.brs
 echo "$EPGOUT"
 if echo "$EPGOUT" | grep -q "^FAIL:"; then
     echo "EPG LIBRARY TESTS FAILED"
@@ -308,9 +308,9 @@ p17_check() {
 p17_absent() {
     if grep -q "$2" "$3"; then return 1; else return 0; fi
 }
-# Superseded in build 00025: the manifest pin names the
-# CURRENT build; it read 00024 in the build-00024 round.
-grep -q 'build_version=00025' channel/manifest; p17_check "manifest is build 00025 (00017 shape, current build)" $?
+# Superseded in build 00026: the manifest pin names the
+# CURRENT build; it read 00025 in the build-00025 round.
+grep -q 'build_version=00028' channel/manifest; p17_check "manifest is build 00028 (00017 shape, current build)" $?
 # --- focus can only be content on the poster screens
 p17_absent x '<Button' channel/components/HomeScreen.xml; p17_check "HomeScreen.xml has no Button nodes (no top menu)" $?
 p17_absent x '<Button' channel/components/GridScreen.xml; p17_check "GridScreen.xml has no Button nodes (New Search button deleted)" $?
@@ -378,9 +378,9 @@ grep 'id="episodeList"' channel/components/DetailsScreen.xml | grep -q 'height="
 # measured/scoped is deleted entirely; the build19 stage pins
 # the absence channel-wide.
 p17_absent x 'showRaw' channel/components/DetailsScreen.brs; p17_check "no showRaw remains in DetailsScreen (strip deleted, 00019)" $?
-# Superseded in build 00025: the release is now
-# Subtitles & Glass; the version line names it exactly.
-grep -q 'Public Release V2 — Subtitles & Glass (build 00025)' channel/components/AccountScreen.brs; p17_check "Account shows the release version line (Public Release V2 - Subtitles & Glass, build 00025)" $?
+# Superseded in build 00027: the release is now the
+# UI Beauty Update; the version line names it exactly.
+grep -q 'Public Release V3 — UI Beauty (build 00028)' channel/components/AccountScreen.brs; p17_check "Account shows the release version line (Public Release V3 - UI Beauty, build 00028)" $?
 if [ "$P17_FAIL" -ne 0 ]; then
     echo "PROD-17 STRUCTURAL CHECK FAILED"
     exit 1
@@ -455,10 +455,10 @@ grep -q 'text="Tips and Help"' channel/components/MainScene.xml; p18_check "the 
 grep -q 'tips: "TipsScreen"' channel/components/MainScene.brs; p18_check "the scene routes tips to TipsScreen" $?
 # --- Tips and Help screen
 [ -f channel/components/TipsScreen.brs ]; p18_check "TipsScreen exists" $?
-grep -q 'Press \* at any time to search' channel/components/TipsScreen.brs; p18_check "Tips teaches the * quick search" $?
-grep -q 'Press \* on a highlighted episode' channel/components/TipsScreen.brs; p18_check "Tips teaches the episode * actions" $?
-grep -q 'Add to List' channel/components/TipsScreen.brs; p18_check "Tips explains Add to List / My Lists" $?
-grep -q 'caption (CC)' channel/components/TipsScreen.brs; p18_check "Tips explains subtitles via the player CC options" $?
+grep -q 'Press \* at any time to search' channel/components/lib/HelpPages.brs; p18_check "Tips teaches the * quick search" $?
+grep -q 'Press \* on an episode' channel/components/lib/HelpPages.brs; p18_check "Tips teaches the episode * actions (copy in HelpPages since 00027)" $?
+grep -q 'Add to List' channel/components/lib/HelpPages.brs; p18_check "Tips explains Add to List / My Lists" $?
+grep -q 'turn captions on' channel/components/lib/HelpPages.brs; p18_check "Tips explains subtitles via the player controls (was 'caption (CC)' pre-00027)" $?
 # --- episode actions + episode list entries
 grep -q 'key = "options" and m.focusZone = "episodes"' channel/components/DetailsScreen.brs; p18_check "Details consumes * only in the episode zone" $?
 grep -q 'sub openEpisodeActions' channel/components/DetailsScreen.brs; p18_check "Details implements the episode actions dialog" $?
@@ -548,8 +548,8 @@ b19_absent x 'liveStage' channel/components/GridScreen.brs; b19_check "GridScree
 b19_absent x 'ApiEpg' channel/components/GridScreen.brs; b19_check "GridScreen no longer calls the EPG endpoints" $?
 b19_absent x 'm.mode = "live"' channel/components/GridScreen.brs; b19_check "GridScreen live mode is deleted" $?
 # --- Tips teach the guide
-grep -q 'just like cable' channel/components/TipsScreen.brs; b19_check "Tips describes the cable-style guide" $?
-grep -q 'searches channel names and program titles' channel/components/TipsScreen.brs; b19_check "Tips documents live search scope" $?
+grep -q 'like cable TV' channel/components/lib/HelpPages.brs; b19_check "Tips describes the cable-style guide" $?
+grep -q 'for Categories and Search' channel/components/lib/HelpPages.brs; b19_check "Tips documents the guide's Categories and Search row (live-search scope line dropped in the 00027 plain-copy rewrite)" $?
 if [ "$B19_FAIL" -ne 0 ]; then
     echo "BUILD-19 STRUCTURAL CHECK FAILED"
     exit 1
@@ -590,8 +590,8 @@ grep -q 'id="hdrSearchBg"' channel/components/LiveGuideScreen.xml; b20_check "th
 grep -q 'sub openCategories' channel/components/LiveGuideScreen.brs; b20_check "the guide implements openCategories" $?
 grep -q 'sub activateHeader' channel/components/LiveGuideScreen.brs; b20_check "header actions activate from the header focus zone" $?
 grep -q 'id="catPanel"' channel/components/LiveGuideScreen.xml; b20_check "the categories overlay panel exists" $?
-grep 'id="catList"' channel/components/LiveGuideScreen.xml | grep -q 'translation="\[372,190\]"'; b20_check "the categories list starts at y190 (below title 108..144 and hint 150..174 - no overlap)" $?
-grep 'id="catList"' channel/components/LiveGuideScreen.xml | grep -q 'itemSize="\[536,52\]"'; b20_check "category rows are 52px tall (generous, no crowding)" $?
+grep 'id="catList"' channel/components/LiveGuideScreen.xml | grep -q 'translation="\[392,190\]"'; b20_check "the categories list starts at y190 (below title 108..144 and hint 150..174 - no overlap; x392 since build 00027 safe-area tightening)" $?
+grep 'id="catList"' channel/components/LiveGuideScreen.xml | grep -q 'itemSize="\[496,52\]"'; b20_check "category rows are 52px tall and 496 wide (generous, no crowding; width since build 00027)" $?
 grep -q 'm.catOpen then' channel/components/LiveGuideScreen.brs; b20_check "the key handler routes the open panel first (guide inert behind it)" $?
 # --- no Details page from the guide; direct play
 b20_absent x 'navigate", "details"' channel/components/LiveGuideScreen.brs; b20_check "the guide never navigates to Details" $?
@@ -628,9 +628,9 @@ grep -q 'No subtitles available for this stream.' channel/components/PlayerScree
 grep -q '"subtitlePref"' channel/components/PlayerScreen.brs; b20_check "the subtitle choice persists in the registry" $?
 grep -q 'liveProgram' channel/components/PlayerScreen.brs; b20_check "the live panel shows the current program info" $?
 # --- Tips teach the new shapes
-grep -q 'opens on the USA channels' channel/components/TipsScreen.brs; b20_check "Tips says the guide opens on USA" $?
-grep -q 'full summary and times' channel/components/TipsScreen.brs; b20_check "Tips teaches * for program info in the guide" $?
-grep -q 'open the control panel' channel/components/TipsScreen.brs; b20_check "Tips teaches the player control panel" $?
+grep -q 'Pick Live TV in the menu' channel/components/lib/HelpPages.brs; b20_check "Tips says Live TV is picked in the menu (USA-open line dropped in the 00027 plain-copy rewrite)" $?
+grep -q 'full summary and times' channel/components/lib/HelpPages.brs; b20_check "Tips teaches * for program info in the guide" $?
+grep -q 'open the controls' channel/components/lib/HelpPages.brs; b20_check "Tips teaches the player controls (was 'control panel' pre-00027)" $?
 if [ "$B20_FAIL" -ne 0 ]; then
     echo "BUILD-20 STRUCTURAL CHECK FAILED"
     exit 1
@@ -690,10 +690,10 @@ grep -q 'PremiumLabel(m.premiumStatus' channel/components/MainScene.brs; b21_che
 grep -q 'ApiAccountInfo(token)' channel/components/MainScene.brs; b21_check "the counter is fed by the accountinfo record" $?
 grep -q 'refreshPremium()' channel/components/MainScene.brs; b21_check "the drawer refreshes the counter on open (cached)" $?
 b21_absent x '"premium"' channel/components/MainScene.brs; b21_check "the Premium row is NOT a menu target (never focusable)" $?
-grep -q 'Premium time left' channel/components/TipsScreen.brs; b21_check "Tips explains the Premium counter" $?
-grep -q 'only key that pauses' channel/components/TipsScreen.brs; b21_check "Tips teaches the OK-only pause model" $?
-# Superseded in build 00025 (was 00022, 00023, 00024).
-grep -q 'build 00025' channel/components/AccountScreen.brs; b21_check "the account screen reports the current build (00025 now)" $?
+grep -q 'Premium time left' channel/components/lib/HelpPages.brs; b21_check "Tips explains the Premium counter" $?
+grep -q 'pause button only pauses' channel/components/lib/HelpPages.brs; b21_check "Tips teaches the pause-button rule (the pre-00027 'only key that pauses' line was wrong: the pause button pauses too)" $?
+# Superseded in build 00026 (was 00022, 00023, 00024, 00025).
+grep -q 'build 00028' channel/components/AccountScreen.brs; b21_check "the account screen reports the current build (00028 now)" $?
 if [ "$B21_FAIL" -ne 0 ]; then
     echo "BUILD-21 STRUCTURAL CHECK FAILED"
     exit 1
@@ -730,12 +730,15 @@ grep -q 'if rec = "show" then' channel/components/PlayerScreen.brs; b22_check "a
 # --- the 00022 remote refinement: D-pad menu-only, FF/RW seek, episodes as panel items
 grep -q 'function PlayerPanelControlsFor' channel/components/lib/PlayerPanel.brs; b22_check "the panel control list is episode-aware (state-driven)" $?
 grep -q '"nextep"' channel/components/lib/PlayerPanel.brs; b22_check "Next Ep exists as a panel item id" $?
-grep -q '"prevep"' channel/components/lib/PlayerPanel.brs; b22_check "Prev Ep exists as a panel item id" $?
+b22_absent x '"prevep"' channel/components/lib/PlayerPanel.brs; b22_check "build 00027 (Skye-ordered): the previous-episode panel item id is REMOVED" $?
 # 00023 supersedes the direct flag pokes: the screen
 # feeds the neighbours through the library setter so
 # the focus re-anchors by control ID (Eden's defect).
 grep -q 'PlayerPanelSetEpisodes(m.panel' channel/components/PlayerScreen.brs; b22_check "the screen feeds the episode neighbours into the panel state (via the re-anchoring setter since 00023)" $?
-grep -q 'id="ctrlBg5"' channel/components/PlayerScreen.xml; b22_check "the panel paints six control slots (episode items fit)" $?
+# Superseded in build 00026: the six slots are FLAT now -
+# the glass button background (ctrlBg5) is deleted; the
+# sixth slot's focus underline is the slot's node.
+grep -q 'id="ctrlFocus5"' channel/components/PlayerScreen.xml; b22_check "the panel paints six control slots (episode items fit; flat slots since 00026)" $?
 grep -q 'sub jumpEpisode' channel/components/PlayerScreen.brs; b22_check "the episode jump fetch chain exists (panel-triggered only)" $?
 if grep -q 'if key = "up" or key = "fastforward" then return "jumpnext"' channel/components/lib/PlayerPanel.brs; then B22_UJ=1; else B22_UJ=0; fi
 b22_check "no key combination in the machine jumps episodes directly (00021 shape retired)" $B22_UJ
@@ -801,7 +804,10 @@ grep -q '"scrubcancel"' channel/components/lib/PlayerPanel.brs; b23_check "the m
 grep -q 'm.video.seek = GetIntCI(m.panel, "scrubSec")' channel/components/PlayerScreen.brs; b23_check "the screen seeks the node ONLY from the commit path" $?
 # Superseded in build 00025: the panel scrim is the GLASS
 # edition of the baked gradient (milky rim + sheen).
-grep -q 'uri="pkg:/images/grad_glass_player.png"' channel/components/PlayerScreen.xml; b23_check "the panel scrim is the baked GLASS gradient (00025)" $?
+# Superseded in build 00026: the scrim is GONE entirely -
+# the owner ordered the shadow band behind the controls
+# removed; the flat player has no panelScrim node at all.
+b23_absent x 'id="panelScrim"' channel/components/PlayerScreen.xml; b23_check "the panel has NO scrim node (glass gradient retired, 00026)" $?
 grep -q 'id="progThumb"' channel/components/PlayerScreen.xml; b23_check "the seek bar paints a thumb" $?
 grep -q 'id="progBuffer"' channel/components/PlayerScreen.xml; b23_check "the seek bar has the buffered layer (painted when the node exposes it)" $?
 grep -q 'HasField("bufferedPosition")' channel/components/PlayerScreen.brs; b23_check "the buffered layer is probed, never assumed" $?
@@ -891,9 +897,9 @@ b24_absent x 'Viu stream failed' channel/components/PlayerScreen.brs; b24_check 
 grep -q 'signalBeacon("AppLaunchComplete")' channel/components/MainScene.brs; b24_check "Scene fires the AppLaunchComplete performance beacon" $?
 grep -q 'sub hideDrawerNow' channel/components/MainScene.brs; b24_check "hard-hide paths share hideDrawerNow (Eden hygiene)" $?
 # --- release naming (Polished Beta Prerelease)
-# Superseded in build 00025: the release is Subtitles &
-# Glass now; the Polished Beta line is history.
-grep -q 'Subtitles & Glass (build 00025)' channel/components/AccountScreen.brs; b24_check "Account version line names Subtitles & Glass (00025)" $?
+# Superseded in build 00026: the release is Modern
+# Player now; the Subtitles & Glass line is history.
+grep -q 'UI Beauty (build 00028)' channel/components/AccountScreen.brs; b24_check "Account version line names UI Beauty (00028)" $?
 if [ "$B24_FAIL" -ne 0 ]; then
     echo "BUILD-24 STRUCTURAL CHECK FAILED"
     exit 1
@@ -946,7 +952,7 @@ grep -q 'm.COLS = 6' channel/components/HomeScreen.brs; b25_check "Home shows si
 grep -q 'm.ROW_PITCH = 264' channel/components/HomeScreen.brs; b25_check "Home rows pitch at 264 (00025 tiles)" $?
 grep -q 'm.PITCH_Y = 238' channel/components/GridScreen.brs; b25_check "Grid rows pitch at 238 (00025 tiles)" $?
 grep -q 'm.PAGE = 12' channel/components/GridScreen.brs; b25_check "Grid pages hold 12 cells (6x2 at the new size)" $?
-grep -q 'width="176" height="220"' channel/components/PosterCell.xml; b25_check "PosterCell tile is 176x220" $?
+grep -q 'width="176" height="220"' channel/components/PosterCell.xml; b25_check "PosterCell poster fills the 176x220 cell (the tile plate was deleted in 00028; footprint unchanged since 00025)" $?
 grep -q 'width="176" height="220"' channel/components/TextCell.xml; b25_check "TextCell tile matches PosterCell (176x220)" $?
 grep -q 'height="336"' channel/components/HomeScreen.xml; b25_check "the hero grew to 336 tall" $?
 grep -q 'translation="\[48,352\]"' channel/components/HomeScreen.xml; b25_check "the rows start under the taller hero (y352)" $?
@@ -963,19 +969,286 @@ grep -q 'sub startTrailer' channel/components/HomeScreen.brs; b25_check "Home im
 grep -q 'sub stopTrailer' channel/components/HomeScreen.brs; b25_check "Home implements the preview stop" $?
 b25_absent x 'trailerVideo.SetFocus' channel/components/HomeScreen.brs; b25_check "the trailer node is never focused (it cannot eat keys)" $?
 # --- glass player
-for img in glass_btn.png glass_btn_focus.png glass_btn_disabled.png knob.png grad_glass_player.png glass_panel.png grad_peek.png; do
-    [ -f channel/images/$img ]; b25_check "glass asset ships: $img" $?
+# Superseded in build 00026: the glass player is RETIRED
+# (owner: the scrim/shadow behind the controls "looks
+# terrible"). The glass buttons, the glass scrim and the
+# glass subtitle panel no longer ship and nothing in the
+# player references them; the knob and the home peek
+# shadow survive. The build26 stage pins the flat shapes.
+for img in knob.png grad_peek.png; do
+    [ -f channel/images/$img ]; b25_check "surviving baked asset ships: $img" $?
 done
-[ -f assets-src/bake_glass.py ]; b25_check "the glass bake script is in assets-src" $?
+for img in glass_btn.png glass_btn_focus.png glass_btn_disabled.png grad_glass_player.png glass_panel.png; do
+    if [ -f channel/images/$img ]; then B25_GONE=1; else B25_GONE=0; fi
+    b25_check "retired glass asset no longer ships: $img (00026)" $B25_GONE
+done
+[ -f assets-src/bake_glass.py ]; b25_check "the glass bake script is in assets-src (knob/peek/recolor since 00026)" $?
 if grep -A1 'id="progThumb"' channel/components/PlayerScreen.xml | grep -q 'knob.png'; then B25_KNOB=0; else B25_KNOB=1; fi
 b25_check "the seek thumb is the baked round knob" $B25_KNOB
-grep -q 'glass_btn_focus.png' channel/components/PlayerScreen.brs; b25_check "the focused button state is the deep-red glass" $?
-grep -q 'glass_panel.png' channel/components/PlayerScreen.xml; b25_check "the subtitle menu sits on the baked glass panel" $?
+b25_absent x 'pkg:/images/glass_btn' channel/components/PlayerScreen.brs; b25_check "no glass button texture is painted (flat row since 00026)" $?
+b25_absent x 'pkg:/images/glass_panel' channel/components/PlayerScreen.xml; b25_check "the subtitle menu no longer sits on the glass panel (sub_card since 00026)" $?
 if [ "$B25_FAIL" -ne 0 ]; then
     echo "BUILD-25 STRUCTURAL CHECK FAILED"
     exit 1
 fi
 echo "build25: subtitle engine, deep red, small rows + peek, trailers and glass shapes hold"
+
+echo "== structural: build 00026 (Details menu fit / season hover episodes)"
+# Pins the 00026 Details order from the owner's 00025 TV
+# photo: (1) the action buttons truncated ("Remove from
+# Fav..." at minWidth 220, "Resume" cramped at 180) - the
+# buttons are now sized from the lib/TextFit.brs constants,
+# the XML carries the same values statically, init
+# re-applies them at runtime, and the host suite asserts
+# every label variant fits; the episode column widens so
+# long titles fit. (2) The episode list follows the
+# FOCUSED season (itemFocused), served by the SeasonHover
+# machine: per-season cache, request token, stale
+# completions discarded. Selection/play behaviour is
+# unchanged and stays pinned below.
+B26_FAIL=0
+b26_check() {
+    if [ "$2" -eq 0 ]; then
+        echo "ok - build26: $1"
+    else
+        echo "STRUCTURAL FAIL: build26: $1"
+        B26_FAIL=1
+    fi
+}
+# --- menu fit: XML widths == TextFit constants
+grep 'id="playBtn"' channel/components/DetailsScreen.xml | grep -q 'minWidth="220"'; b26_check "play button minWidth is 220 (TextFit DetailsPlayBtnW; was 180 in 00025)" $?
+grep 'id="favBtn"' channel/components/DetailsScreen.xml | grep -q 'minWidth="384"'; b26_check "favorite button minWidth is 384 (TextFit DetailsFavBtnW; was 220 in 00025, truncated on TV)" $?
+grep 'id="listBtn"' channel/components/DetailsScreen.xml | grep -q 'minWidth="240"'; b26_check "list button minWidth is 240 (TextFit DetailsListBtnW)" $?
+grep -q 'return 220' channel/components/lib/TextFit.brs; b26_check "TextFit play width constant is 220" $?
+grep -q 'return 384' channel/components/lib/TextFit.brs; b26_check "TextFit favorite width constant is 384" $?
+grep -q 'return 240' channel/components/lib/TextFit.brs; b26_check "TextFit list width constant is 240" $?
+grep -q 'm.playBtn.minWidth = DetailsPlayBtnW()' channel/components/DetailsScreen.brs; b26_check "Details init sizes the play button from the constant" $?
+grep -q 'm.favBtn.minWidth = DetailsFavBtnW()' channel/components/DetailsScreen.brs; b26_check "Details init sizes the favorite button from the constant" $?
+grep -q 'm.listBtn.minWidth = DetailsListBtnW()' channel/components/DetailsScreen.brs; b26_check "Details init sizes the list button from the constant" $?
+grep -q 'lib/TextFit.brs' channel/components/DetailsScreen.xml; b26_check "DetailsScreen loads the TextFit library" $?
+grep 'id="episodeList"' channel/components/DetailsScreen.xml | grep -q 'itemSize="\[820,44\]"'; b26_check "episode rows are 820 wide (was 560 in 00025)" $?
+grep 'id="episodeHead"' channel/components/DetailsScreen.xml | grep -q 'width="820"'; b26_check "the episode head matches the widened column (820)" $?
+grep 'id="seasonList"' channel/components/DetailsScreen.xml | grep -q 'itemSize="\[300,44\]"'; b26_check "the season column keeps its proven 300 width" $?
+# --- season hover: focus drives episodes, cache + token guard
+grep -q 'lib/SeasonHover.brs' channel/components/DetailsScreen.xml; b26_check "DetailsScreen loads the SeasonHover library" $?
+grep -q 'ObserveField("itemFocused", "onSeasonFocused")' channel/components/DetailsScreen.brs; b26_check "the season list's focused-item changes are observed" $?
+grep -q 'sub onSeasonFocused' channel/components/DetailsScreen.brs; b26_check "Details implements the season focus handler" $?
+grep -q 'SeasonHoverFocus(m.hover, idx)' channel/components/DetailsScreen.brs; b26_check "focus moves go through the SeasonHover machine (cache + token)" $?
+grep -q 'plan.action = "cached"' channel/components/DetailsScreen.brs; b26_check "a cached season paints instantly from the hover handler" $?
+grep -q 'sub loadHoverEpisodes' channel/components/DetailsScreen.brs; b26_check "hover loads complete through loadHoverEpisodes" $?
+grep -q 'SeasonHoverShouldApply(m.hover, token, seasonIdx)' channel/components/DetailsScreen.brs; b26_check "hover completions are token-guarded before painting (stale responses discarded)" $?
+grep -q 'SeasonHoverStore(m.hover, seasonIdx, episodes)' channel/components/DetailsScreen.brs; b26_check "episode loads are banked in the per-season cache" $?
+grep -q 'm.hover = SeasonHoverNew()' channel/components/DetailsScreen.brs; b26_check "hover state is (re)created - a fresh seasons reply starts a new cache/token epoch" $?
+grep -q 'sub paintEpisodes' channel/components/DetailsScreen.brs; b26_check "selection and hover share the one episode painter" $?
+# --- selection behaviour unchanged
+awk '/sub onSeasonSelected/,/^end sub/' channel/components/DetailsScreen.brs | grep -q 'showEpisodes(idx)'; b26_check "season selection still loads episodes via showEpisodes" $?
+awk '/sub onEpisodeSelected/,/^end sub/' channel/components/DetailsScreen.brs | grep -q 'playEpisode(m.episodeList.itemSelected)'; b26_check "episode selection still plays via the one play chain" $?
+if [ "$B26_FAIL" -ne 0 ]; then
+    echo "BUILD-26 STRUCTURAL CHECK FAILED"
+    exit 1
+fi
+echo "build26: Details menu fit and season hover shapes hold"
+
+echo "== structural: build 00026 (flat player redesign: no scrim / thin bar / flat row / subtitle card / label fit)"
+# Pins the 00026 order from the owner's 00025 bugtest: the
+# transparent shadow/scrim behind the player controls
+# "looks terrible" - REMOVE it. The player is flat, Apple
+# TV / Netflix style: controls float over the video with
+# NO background panel/scrim/pill of any kind (and no
+# legibility scrim either - the brief's default), title
+# top-left, ONE thin seek bar with a small knob, a flat
+# glyph+label control row whose focus is an accent
+# underline + glyph grow + white type, and the subtitle
+# picker as a small near-solid rounded card. The proven
+# mechanics (PlayerKey, the 00025 subtitle engine, the
+# focus discipline) are pinned AGAIN here so this stage
+# proves the redesign did not touch them.
+B26_FAIL=0
+b26_check() {
+    if [ "$2" -eq 0 ]; then
+        echo "ok - build26: $1"
+    else
+        echo "STRUCTURAL FAIL: build26: $1"
+        B26_FAIL=1
+    fi
+}
+b26_absent() {
+    if grep -q "$2" "$3"; then return 1; else return 0; fi
+}
+# --- no scrim / panel / pill behind the controls
+b26_absent x 'id="panelScrim"' channel/components/PlayerScreen.xml; b26_check "no scrim node exists in the player" $?
+b26_absent x 'pkg:/images/grad_glass_player' channel/components/PlayerScreen.xml; b26_check "the glass scrim texture is not referenced" $?
+b26_absent x 'pkg:/images/grad_player' channel/components/PlayerScreen.xml; b26_check "the 00023 gradient scrim texture is not referenced either" $?
+b26_absent x 'id="ctrlBg' channel/components/PlayerScreen.xml; b26_check "no button background nodes exist (no glass pills)" $?
+b26_absent x 'ctrlBg' channel/components/PlayerScreen.brs; b26_check "the painter never touches a button background" $?
+b26_absent x 'pkg:/images/glass_' channel/components/PlayerScreen.brs; b26_check "the painter loads no glass texture" $?
+b26_absent x 'pkg:/images/glass_' channel/components/PlayerScreen.xml; b26_check "the player XML loads no glass texture" $?
+# --- title clean at the top-left, LIVE badge beside it
+grep 'id="panelTitle"' channel/components/PlayerScreen.xml | grep -q 'translation="\[72,40\]"'; b26_check "the title sits at the top-left (72,40)" $?
+grep -q 'badgeW + 14, 40\]' channel/components/PlayerScreen.brs; b26_check "the live title shifts right of the badge on the same top line" $?
+grep 'id="liveBadge"' channel/components/PlayerScreen.xml | grep -q 'translation="\[72,45\]"'; b26_check "the LIVE badge sits on the top line in the new style" $?
+grep 'id="panelInfo"' channel/components/PlayerScreen.xml | grep -q 'translation="\[72,82\]"'; b26_check "the info line (program / Season-Episode) sits under the title" $?
+# --- ONE thin seek bar, small knob, times under the ends
+grep 'id="progTrack"' channel/components/PlayerScreen.xml | grep -q 'width="1136" height="4"'; b26_check "the seek track is ONE thin 1136x4 bar spanning the width" $?
+grep 'id="progFill"' channel/components/PlayerScreen.xml | grep -q 'width="0" height="4"'; b26_check "the seek fill is the same thin 4px" $?
+grep -A1 'id="progFill"' channel/components/PlayerScreen.xml | grep -q '0xC1121FFF'; b26_check "the seek fill is the accent #C1121F" $?
+grep 'id="progThumb"' channel/components/PlayerScreen.xml | grep -q 'width="20" height="20"'; b26_check "the knob is small: 20px when the bar is focused (was 18px in 00026; resized in 00027 round 2)" $?
+grep -q 'kSize = 22 else kSize = 20' channel/components/PlayerScreen.brs; b26_check "the knob grows only to 22px while scrubbing (20px focused; single centred computation since 00027 round 2)" $?
+# Superseded in build 00027 round 2 (Skye-ordered): the
+# 3px barFocus underline sat 8px under the 4px bar and
+# the pair read on her TV as a doubled red line - the
+# node is DELETED and the knob alone is the focus cue
+# (pinned in full by tests/struct27_player2.sh).
+b26_absent x 'id="barFocus"' channel/components/PlayerScreen.xml; b26_check "seek focus is the knob alone (barFocus underline deleted in 00027 round 2)" $?
+grep 'id="panelTime"' channel/components/PlayerScreen.xml | grep -q 'translation="\[72,600\]"'; b26_check "elapsed time sits under the bar's left end" $?
+grep 'id="panelTimeR"' channel/components/PlayerScreen.xml | grep -q 'translation="\[888,600\]"'; b26_check "remaining time sits under the bar's right end" $?
+# --- flat control row: glyph + label + focus underline
+grep -q 'id="ctrlFocus0"' channel/components/PlayerScreen.xml; b26_check "control slots carry a focus underline node" $?
+grep 'id="ctrlFocus0"' channel/components/PlayerScreen.xml | grep -q 'width="32" height="3"'; b26_check "the focus underline is a 32x3 accent mark" $?
+grep -q 'm.ctrlFocus\[i\].visible = focused' channel/components/PlayerScreen.brs; b26_check "the underline shows only on the focused control" $?
+grep -q 'm.ctrlFocus\[i\].color = AccentRedARGB()' channel/components/PlayerScreen.brs; b26_check "the focused underline takes the accent token" $?
+grep -q 'm.ctrlGlyph\[i\].width = 44' channel/components/PlayerScreen.brs; b26_check "the focused glyph grows one step (40 -> 44) as a focus cue" $?
+grep 'id="ctrlGlyph0"' channel/components/PlayerScreen.xml | grep -q 'width="40" height="40"'; b26_check "control glyphs are a flat 40px" $?
+grep 'id="ctrlTxt0"' channel/components/PlayerScreen.xml | grep -q 'translation="\[72,672\]"'; b26_check "control labels sit under their glyphs in the flat row" $?
+# --- subtitle picker: small clean card, Apple TV style
+[ -f channel/images/sub_card.png ]; b26_check "the subtitle card asset ships: sub_card.png" $?
+[ -f assets-src/bake_sub_card.py ]; b26_check "the subtitle card bake script is in assets-src" $?
+grep 'id="subCard"' channel/components/PlayerScreen.xml | grep -q 'width="320" height="408"'; b26_check "the subtitle card is compact: 320x408 (was 352x480 glass)" $?
+grep 'id="subCard"' channel/components/PlayerScreen.xml | grep -q 'sub_card.png'; b26_check "the subtitle menu sits on the baked clean card" $?
+grep -A1 'id="subList"' channel/components/PlayerScreen.xml | grep -q 'itemSize="\[272,40\]"'; b26_check "subtitle rows are 272x40 inside the card" $?
+# --- label fit audit (no ellipsis on controls / menu)
+# Control labels: the slot is 140 wide at SmallSystemFont.
+# The longest label the library can emit is measured from
+# the source, not assumed: at that face even a pessimistic
+# 15px per glyph gives 9 * 15 = 135 <= 140, so no control
+# label can ellipsize. (Title/info keep ellipsizeMode by
+# design - they are data, not controls.)
+MAXLBL=$(awk '/function PlayerPanelLabel/,/^end function/' channel/components/lib/PlayerPanel.brs | grep -o '"[^"]*"' | tr -d '"' | awk '{ if (length($0) > m) m = length($0) } END { print m }')
+[ -n "$MAXLBL" ] && [ "$MAXLBL" -le 9 ]; b26_check "the longest control label is $MAXLBL glyphs (fits the 140px slot at SmallSystemFont, no truncation)" $?
+grep 'id="ctrlTxt0"' channel/components/PlayerScreen.xml | grep -q 'width="140"'; b26_check "control label slots are 140 wide" $?
+grep -A1 'id="ctrlTxt0"' channel/components/PlayerScreen.xml | grep -q 'font:SmallSystemFont'; b26_check "control labels render at SmallSystemFont (the audited face)" $?
+if grep 'id="ctrlTxt' channel/components/PlayerScreen.xml | grep -q 'ellipsizeMode'; then B26_EL=1; else B26_EL=0; fi
+b26_check "control labels carry no ellipsize (they fit, so none is needed)" $B26_EL
+# Subtitle entries: rows are 272 wide; the checkmark
+# prefix the screen adds is 2 glyphs, and language names
+# from the service are display names (fixture: English /
+# Espanol). 272px at the list's small face fits ~24
+# glyphs - name + prefix fit with room; the empty-state
+# and footer labels are fixed strings inside 272 too.
+grep 'id="subList"' channel/components/PlayerScreen.xml | grep -q 'width="272"'; b26_check "the subtitle list is 272 wide (names + checkmark fit, no truncation)" $?
+grep -q 'label = Chr(10003) + " " + label' channel/components/PlayerScreen.brs; b26_check "the selected subtitle carries the checkmark prefix the fit audit counted" $?
+grep 'id="subEmpty"' channel/components/PlayerScreen.xml | grep -q 'width="272"'; b26_check "the subtitle empty state fits the card width (wraps by design)" $?
+# --- proven mechanics preserved (re-pinned for 00026)
+grep -q 'function PlayerKey' channel/components/lib/PlayerPanel.brs; b26_check "PlayerKey still owns every player key (D-pad never seeks, FF/RW seek)" $?
+grep -q 'sub subEnforce' channel/components/PlayerScreen.brs; b26_check "the 00025 subtitle wanted-state engine is intact" $?
+grep -q 'ObserveField("availableSubtitleTracks", "onAvailSubTracks")' channel/components/PlayerScreen.brs; b26_check "the availableSubtitleTracks re-assert observer is intact" $?
+grep -q 'replay25' tests/test_lib.brs; b26_check "the replay25 menu-break host replay still exists" $?
+REL_COUNT=$(grep -c 'releaseSubFocus()' channel/components/PlayerScreen.brs || true)
+[ "$REL_COUNT" -ge 4 ]; b26_check "releaseSubFocus still runs in every hide path (found $REL_COUNT call sites + definition)" $?
+b26_absent x 'm.video.SetFocus' channel/components/PlayerScreen.brs; b26_check "the Video node is still never given focus (00023 fix intact)" $?
+if [ "$B26_FAIL" -ne 0 ]; then
+    echo "BUILD-26 STRUCTURAL CHECK FAILED"
+    exit 1
+fi
+echo "build26: flat player, thin bar, subtitle card, label fit and preserved mechanics hold"
+
+echo "== build 00027 host tests (fit / tips / player rounds 1+2)"
+# The 00027 workstreams shipped standalone suites during
+# the parallel build; this stage runs them in the suite
+# proper, each with exactly the lib copies it needs
+# (copied in and removed per run, like the library stage).
+B27_FAIL=0
+b27_run() {
+    echo "$1"
+    if echo "$1" | grep -q "^FAIL:"; then B27_FAIL=1; fi
+    if ! echo "$1" | grep -q "ALL TESTS PASSED"; then B27_FAIL=1; fi
+}
+cp channel/components/lib/TextFit.brs channel/components/lib/Premium.brs channel/components/lib/Epg.brs channel/components/lib/Parser.brs tests/
+OUT=$(npx -y brs tests/test27_fit.brs tests/TextFit.brs tests/Premium.brs tests/Epg.brs tests/Parser.brs 2>/dev/null | grep -v "^npm" || true)
+rm -f tests/TextFit.brs tests/Premium.brs tests/Epg.brs tests/Parser.brs
+b27_run "$OUT"
+cp channel/components/lib/HelpPages.brs channel/components/lib/TextFit.brs tests/
+OUT=$(npx -y brs tests/test27_tips.brs tests/HelpPages.brs tests/TextFit.brs 2>/dev/null | grep -v "^npm" || true)
+rm -f tests/HelpPages.brs tests/TextFit.brs
+b27_run "$OUT"
+cp channel/components/lib/PlayerPanel.brs channel/components/lib/Parser.brs tests/
+OUT=$(npx -y brs tests/test27_player.brs tests/PlayerPanel.brs tests/Parser.brs 2>/dev/null | grep -v "^npm" || true)
+b27_run "$OUT"
+OUT=$(npx -y brs tests/test27_player2.brs tests/PlayerPanel.brs tests/Parser.brs 2>/dev/null | grep -v "^npm" || true)
+rm -f tests/PlayerPanel.brs tests/Parser.brs
+b27_run "$OUT"
+if [ "$B27_FAIL" -ne 0 ]; then
+    echo "BUILD-27 HOST TESTS FAILED"
+    exit 1
+fi
+echo "build27: host tests pass"
+
+echo "== structural: build 00027 (UI Beauty Update pins)"
+for s in fit cards tips player player2; do
+    if ! sh "tests/struct27_$s.sh"; then
+        echo "BUILD-27 STRUCTURAL CHECK FAILED ($s)"
+        exit 1
+    fi
+done
+echo "build27: structural pins hold"
+
+echo "== structural: build 00028 (Public Release V3 - poster cells are pure poster)"
+# Pins the 00028 order (Skye's final touch on the UI
+# Beauty line): poster cells lose the under-poster title
+# AND the gray backing plate - the poster artwork is the
+# whole cell. The title's sanctioned homes are unchanged:
+# the Home hero (title + rating) and the Details page.
+# The resume bar survives, riding the cell's bottom edge.
+B28_FAIL=0
+b28_check() {
+    if [ "$2" -eq 0 ]; then
+        echo "ok - build28: $1"
+    else
+        echo "STRUCTURAL FAIL: build28: $1"
+        B28_FAIL=1
+    fi
+}
+b28_absent() {
+    if grep -q "$2" "$3"; then return 1; else return 0; fi
+}
+# --- the cell carries no text and no backing
+b28_absent x 'id="tile"' channel/components/PosterCell.xml; b28_check "PosterCell has no backing tile node" $?
+b28_absent x 'color="0x16203AFF"' channel/components/PosterCell.xml; b28_check "PosterCell paints no gray backing plate colour" $?
+b28_absent x '<Label' channel/components/PosterCell.xml; b28_check "PosterCell declares no Label at all (no under-poster title)" $?
+b28_absent x 'id="cellTitle"' channel/components/PosterCell.xml; b28_check "the cellTitle label is deleted" $?
+b28_absent x 'titleText' channel/components/PosterCell.xml; b28_check "PosterCell exposes no titleText field" $?
+b28_absent x 'titleText' channel/components/PosterCell.brs; b28_check "PosterCell.brs never touches a title" $?
+b28_absent x 'onTitle' channel/components/PosterCell.brs; b28_check "PosterCell.brs has no title handler" $?
+b28_absent x 'TextFit' channel/components/PosterCell.xml; b28_check "PosterCell no longer loads TextFit (no title to fit)" $?
+b28_absent x 'PosterCellTitleFontPx' channel/components/lib/TextFit.brs; b28_check "the PosterCell title step-down helper is deleted from TextFit" $?
+b28_absent x 'PosterCellTitleW' channel/components/lib/TextFit.brs; b28_check "the PosterCell title width helper is deleted from TextFit" $?
+# --- the poster is the whole cell, whole art, no crop
+grep 'id="poster"' channel/components/PosterCell.xml | grep -q 'width="176" height="220"'; b28_check "the poster fills the full 176x220 cell (footprint unchanged)" $?
+grep -A1 'id="poster"' channel/components/PosterCell.xml | grep -q 'loadDisplayMode="scaleToFit"'; b28_check "the poster still renders scaleToFit (whole art, no crop)" $?
+# --- the resume bar survives at the cell's bottom edge
+grep 'id="progTrack"' channel/components/PosterCell.xml | grep -q 'translation="\[0,216\]" width="176"'; b28_check "the resume track spans the cell width at its bottom edge (y216)" $?
+grep 'id="progFill"' channel/components/PosterCell.xml | grep -q 'translation="\[0,216\]" width="2"'; b28_check "the resume fill starts at the cell's bottom-left (y216)" $?
+grep -q 'Int(176 \* f)' channel/components/PosterCell.brs; b28_check "onProgress measures the fill against the full 176 cell width" $?
+# --- screens no longer feed titles to poster cells
+b28_absent x 'titleText' channel/components/HomeScreen.brs; b28_check "HomeScreen never sets a cell title (poster cells are text-free)" $?
+TT_COUNT=$(grep -c 'cell.titleText' channel/components/GridScreen.brs || true)
+[ "$TT_COUNT" -eq 1 ]; b28_check "GridScreen's only titleText write is the TextCell branch (found $TT_COUNT)" $?
+awk '/^sub renderGrid/,/^end sub/' channel/components/GridScreen.brs | grep -q 'cell.posterUrl = item.cover'; b28_check "GridScreen's renderGrid still feeds the cover to poster cells" $?
+# --- the title's sanctioned homes are intact
+grep -q 'id="heroTitle"' channel/components/HomeScreen.xml; b28_check "the Home hero still carries the title (beside the rating in heroMeta)" $?
+grep -q 'id="heroMeta"' channel/components/HomeScreen.xml; b28_check "the Home hero meta (rating line) is intact" $?
+grep -q 'id="titleLabel"' channel/components/DetailsScreen.xml; b28_check "the Details page still carries the title" $?
+# --- wall geometry untouched (frame hugs the same cell)
+grep -q 'm.PITCH_X = 188' channel/components/HomeScreen.brs; b28_check "Home pitch is still 188 (no layout shift)" $?
+grep -q 'm.ROW_PITCH = 264' channel/components/HomeScreen.brs; b28_check "Home row pitch is still 264" $?
+grep -q 'm.PITCH_Y = 238' channel/components/GridScreen.brs; b28_check "Grid row pitch is still 238" $?
+grep -qF '[0, 0, 186, 5]' channel/components/HomeScreen.brs; b28_check "Home focus frame still hugs the 176x220 cell (186 top edge)" $?
+grep -qF '[0, 0, 186, 5]' channel/components/GridScreen.brs; b28_check "Grid focus frame still hugs the 176x220 cell (186 top edge)" $?
+if [ "$B28_FAIL" -ne 0 ]; then
+    echo "BUILD-28 STRUCTURAL CHECK FAILED"
+    exit 1
+fi
+echo "build28: poster cells are pure poster; hero and Details remain the title's only homes"
 
 echo "== package currency: viu-channel.zip matches the source tree"
 # Added at Eden's direction in the 00017 grade round: the

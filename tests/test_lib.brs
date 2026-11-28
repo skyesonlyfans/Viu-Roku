@@ -916,9 +916,13 @@ sub Main()
     PlayerKey(pkC, "right", true, true, 1500) ' focus Play/Pause (live list: rew -> playpause)
     AssertEq(PlayerKey(pkC, "OK", true, true, 2000), "pause", "playerkey: OK on Pause while (transiently) playing pauses, panel stays")
     AssertEq(GetBoolCI(pkC, "visible"), true, "playerkey: pausing from the panel keeps it up")
-    ' The Play remote key is OK's twin.
+    ' The Play remote key with the panel HIDDEN is a pure
+    ' toggle (build 00027 keeps this branch: nothing is
+    ' open, so there is no control Play could activate).
+    ' With the panel UP, Play is "playtoggle" and never
+    ' OK's twin - pinned exhaustively in test27_player.brs.
     pkD = PlayerPanelNew()
-    AssertEq(PlayerKey(pkD, "play", false, true, 1000), "pauseshow", "playerkey: the Play key pauses and raises the panel like OK")
+    AssertEq(PlayerKey(pkD, "play", false, true, 1000), "pauseshow", "playerkey: the Play key pauses and raises the panel while hidden (toggle only, 00027)")
     ' Idle clock: any key while open restarts the 20s timer.
     pkE = PlayerPanelNew()
     PlayerPanelShow(pkE, 1000)
@@ -1005,24 +1009,22 @@ sub Main()
     AssertEq(epNext.Count(), 6, "epitems: a next episode adds exactly one control")
     AssertEq(epNext[4], "nextep", "epitems: Next Ep sits just before Subtitles")
     AssertEq(epNext[5], "subs", "epitems: Subtitles stays last")
+    ' Build 00027 (Skye-ordered): the previous-episode
+    ' item is REMOVED - even a stray legacy flag on the
+    ' state AA must not resurrect it.
     epState["hasPrev"] = true
     epBoth = PlayerPanelControlsFor(epState, false)
-    AssertEq(epBoth.Count(), 7, "epitems: both neighbours give 7 controls")
-    AssertEq(epBoth[0], "prevep", "epitems: Prev Ep leads the panel")
-    AssertEq(epBoth[5], "nextep", "epitems: Next Ep keeps its place with both neighbours")
+    AssertEq(epBoth.Count(), 6, "epitems: build 00027 - a legacy previous flag adds NO control (previous-episode item removed)")
+    AssertEq(epBoth[0], "seek", "epitems: build 00027 - the seek bar leads the panel again")
+    AssertEq(epBoth[4], "nextep", "epitems: Next Ep keeps its place just before Subtitles")
     epLive = PlayerPanelControlsFor(epState, true)
     AssertEq(epLive.Count(), 4, "epitems: live never carries episode items (flags ignored)")
-    AssertEq(PlayerPanelLabel("prevep", "paused"), "Prev Ep", "epitems: Prev Ep label")
     AssertEq(PlayerPanelLabel("nextep", "paused"), "Next Ep", "epitems: Next Ep label")
-    ' OK on the items is the one and only jump path.
+    ' OK on the item is the one and only jump path.
     pkEp = PlayerPanelNew()
-    pkEp["hasPrev"] = true
     pkEp["hasNext"] = true
     PlayerPanelShow(pkEp, 1000)
-    AssertEq(PlayerPanelFocusedId(pkEp, false), "prevep", "epitems: focus starts on Prev Ep when it exists")
-    AssertEq(PlayerKey(pkEp, "OK", false, false, 2000), "jumpprev", "epitems: OK on Prev Ep jumps to the previous episode")
-    AssertEq(PlayerKey(pkEp, "right", false, false, 2000), "move", "epitems: Right steps onto the seek bar")
-    AssertEq(PlayerPanelFocusedId(pkEp, false), "seek", "epitems: the seek bar sits between Prev Ep and the buttons")
+    AssertEq(PlayerPanelFocusedId(pkEp, false), "seek", "epitems: focus starts on the seek bar (build 00027 - no previous-episode item leads)")
     AssertEq(PlayerKey(pkEp, "down", false, false, 2000), "move", "epitems: Down steps to the button row (Play/Pause)")
     AssertEq(PlayerKey(pkEp, "right", false, false, 2000), "move", "epitems: Right moves within the buttons")
     AssertEq(PlayerKey(pkEp, "right", false, false, 2000), "move", "epitems: Right moves again")
@@ -1036,8 +1038,9 @@ sub Main()
     ' key other than FF/RW emits a direct seek (the panel's
     ' OK-activated seek buttons are the sanctioned second
     ' source, exercised above); (3) no key other than
-    ' OK/Play emits a jump (the panel items are the only
-    ' jump source, exercised above).
+    ' OK emits a jump (the panel items are the only
+    ' jump source, exercised above; since build 00027
+    ' Play only ever toggles - see tests/test27_player.brs).
     sweepKeys = ["left", "right", "up", "down", "back", "options", "fastforward", "rewind"]
     for each sKey in sweepKeys
         swH = PlayerPanelNew()
@@ -1064,9 +1067,9 @@ sub Main()
             AssertEq(swActB = "seekfwd" or swActB = "seekback", false, "sweep: " + sKey + " never seeks directly (panel open)")
             AssertEq(swActS = "seekfwd" or swActS = "seekback", false, "sweep: " + sKey + " never seeks directly (subtitle menu)")
         end if
-        AssertEq(swActH = "jumpnext" or swActH = "jumpprev", false, "sweep: " + sKey + " never jumps episodes (hidden)")
-        AssertEq(swActB = "jumpnext" or swActB = "jumpprev", false, "sweep: " + sKey + " never jumps episodes (panel open - only OK on an episode item jumps)")
-        AssertEq(swActS = "jumpnext" or swActS = "jumpprev", false, "sweep: " + sKey + " never jumps episodes (subtitle menu)")
+        AssertEq(swActH = "jumpnext", false, "sweep: " + sKey + " never jumps episodes (hidden)")
+        AssertEq(swActB = "jumpnext", false, "sweep: " + sKey + " never jumps episodes (panel open - only OK on an episode item jumps)")
+        AssertEq(swActS = "jumpnext", false, "sweep: " + sKey + " never jumps episodes (subtitle menu)")
     end for
 
     ' --- Seek-bar scrubbing (build 00023) ---
@@ -1128,12 +1131,12 @@ sub Main()
     PlayerPanelShow(raA, 1000)
     PlayerPanelFocusId(raA, false, "subs")
     AssertEq(PlayerPanelFocusedId(raA, false), "subs", "reanchor: focus starts on Subtitles")
-    PlayerPanelSetEpisodes(raA, false, true)
+    PlayerPanelSetEpisodes(raA, true)
     AssertEq(PlayerPanelFocusedId(raA, false), "subs", "reanchor: Subtitles stays focused when Next Ep appears before it")
-    PlayerPanelSetEpisodes(raA, true, true)
-    AssertEq(PlayerPanelFocusedId(raA, false), "subs", "reanchor: Subtitles stays focused when Prev Ep appears too")
-    PlayerPanelSetEpisodes(raA, false, false)
-    AssertEq(PlayerPanelFocusedId(raA, false), "subs", "reanchor: Subtitles stays focused when both neighbours vanish")
+    PlayerPanelSetEpisodes(raA, true)
+    AssertEq(PlayerPanelFocusedId(raA, false), "subs", "reanchor: Subtitles stays focused when the neighbour set is re-applied (build 00027 single-flag setter)")
+    PlayerPanelSetEpisodes(raA, false)
+    AssertEq(PlayerPanelFocusedId(raA, false), "subs", "reanchor: Subtitles stays focused when the neighbour vanishes")
     raB = PlayerPanelNew()
     PlayerPanelFocusId(raB, true, "subs")
     PlayerPanelSetLiveSeekable(raB, true)
@@ -1141,7 +1144,7 @@ sub Main()
     raC = PlayerPanelNew()
     raC["hasNext"] = true
     PlayerPanelFocusId(raC, false, "nextep")
-    PlayerPanelSetEpisodes(raC, false, false)
+    PlayerPanelSetEpisodes(raC, false)
     AssertEq(PlayerPanelFocusedId(raC, false), "subs", "reanchor: a vanished focused control clamps to the nearest slot")
 
     ' --- Live time sync math (build 00023) ---
@@ -1201,6 +1204,59 @@ sub Main()
     pmClamp = PremiumRemainingParts(pmNow - 10, pmNow)
     AssertEq(pmClamp.days, 0, "premium: a negative remainder clamps to zero days")
     AssertEq(pmClamp.hours, 0, "premium: a negative remainder clamps to zero hours")
+
+    ' --- Build 00026: Details menu fit (lib/TextFit.brs) ---
+    ' Every label variant the Details action buttons can
+    ' carry must fit its button width at the button font,
+    ' with the estimator's padding included - the 00025
+    ' build truncated "Remove from Favorites" on TV.
+    btnPx = DetailsBtnFontPx()
+    AssertEq(TextFitEstWidth("", btnPx), 1, "textfit26: empty text estimates ~zero width")
+    AssertEq(TextFitEstWidth("iiii", btnPx) < TextFitEstWidth("WWWW", btnPx), true, "textfit26: narrow glyphs estimate narrower than wide glyphs")
+    AssertEq(TextFitButtonWidth("Play", btnPx) <= DetailsPlayBtnW(), true, "textfit26: Play fits the play button")
+    AssertEq(TextFitButtonWidth("Resume", btnPx) <= DetailsPlayBtnW(), true, "textfit26: Resume fits the play button (wider than the 00025 photo's cut)")
+    AssertEq(TextFitButtonWidth("Watch Live", btnPx) <= DetailsPlayBtnW(), true, "textfit26: Watch Live fits the play button")
+    AssertEq(TextFitButtonWidth("Unavailable", btnPx) <= DetailsPlayBtnW(), true, "textfit26: Unavailable (the widest play label) fits the play button")
+    AssertEq(TextFitButtonWidth("Add to Favorites", btnPx) <= DetailsFavBtnW(), true, "textfit26: Add to Favorites fits the favorite button")
+    AssertEq(TextFitButtonWidth("Remove from Favorites", btnPx) <= DetailsFavBtnW(), true, "textfit26: Remove from Favorites fits the favorite button in full (no ellipsis)")
+    AssertEq(TextFitButtonWidth("Add to List", btnPx) <= DetailsListBtnW(), true, "textfit26: Add to List fits the list button")
+    AssertEq(TextFitButtonWidth("In My List " + Chr(10003), btnPx) <= DetailsListBtnW(), true, "textfit26: In My List + check fits the list button")
+    AssertEq(DetailsPlayBtnW() + DetailsFavBtnW() + DetailsListBtnW() + 24 <= DetailsActionsAvailW(), true, "textfit26: the whole action row (widths + 2x12 spacing) fits the 944px available from x300")
+    listPx = DetailsListFontPx()
+    AssertEq(TextFitEstWidth("Seasons", listPx) <= DetailsSeasonItemW(), true, "textfit26: the Seasons head fits its 300px column")
+    AssertEq(TextFitEstWidth("Season 100", listPx) <= DetailsSeasonItemW(), true, "textfit26: a three-digit season row fits the season item width")
+    AssertEq(TextFitEstWidth("Episodes", listPx) <= DetailsEpItemW(), true, "textfit26: the Episodes head fits its column")
+    epRow = Chr(9829) + " 12.  " + "The One Where Everybody Finds Out Everything"
+    AssertEq(TextFitEstWidth(epRow, listPx) <= DetailsEpItemW(), true, "textfit26: a heart-marked long episode row fits the widened 820px episode item")
+    AssertEq(TextFitButtonWidth("Remove from Favorite Episodes", btnPx) <= 900, true, "textfit26: the longest episode-actions dialog label fits a dialog's usable width (dialogs auto-size, no fixed container)")
+
+    ' --- Build 00026: season hover episodes
+    ' (lib/SeasonHover.brs) - focus loads, cache serves,
+    ' stale completions are discarded. The screen's load
+    ' completion is modelled exactly as DetailsScreen
+    ' runs it: Store the fetched episodes, then paint
+    ' only when ShouldApply approves the token.
+    hv = SeasonHoverNew()
+    AssertEq(SeasonHoverKey(3), "s3", "hover26: cache key names the season index")
+    plan1 = SeasonHoverFocus(hv, 0)
+    AssertEq(plan1.action, "load", "hover26: focusing an unloaded season starts a load for it")
+    AssertEq(plan1.token, 1, "hover26: the first focus issues token 1")
+    AssertEq(hv.loads, 1, "hover26: one load has been started")
+    SeasonHoverStore(hv, 0, [{ "episode_number": 1 }, { "episode_number": 2 }])
+    AssertEq(SeasonHoverShouldApply(hv, plan1.token, 0), true, "hover26: the focused season's own completion applies")
+    plan2 = SeasonHoverFocus(hv, 1)
+    AssertEq(plan2.action, "load", "hover26: moving focus to a second season loads that season")
+    AssertEq(SeasonHoverShouldApply(hv, plan1.token, 0), false, "hover26: a stale completion for the earlier season is discarded after focus moved")
+    AssertEq(SeasonHoverShouldApply(hv, plan2.token, 0), false, "hover26: even the latest token cannot paint the wrong season")
+    SeasonHoverStore(hv, 1, [{ "episode_number": 1 }])
+    AssertEq(SeasonHoverShouldApply(hv, plan2.token, 1), true, "hover26: the newly focused season's completion applies")
+    plan3 = SeasonHoverFocus(hv, 0)
+    AssertEq(plan3.action, "cached", "hover26: re-hovering a loaded season is served from the cache")
+    AssertEq(plan3.episodes.Count(), 2, "hover26: the cached entry carries season 0's episodes")
+    AssertEq(hv.loads, 2, "hover26: the cached re-hover started NO new load (fetch count unchanged)")
+    plan4 = SeasonHoverFocus(hv, 1)
+    AssertEq(plan4.action, "cached", "hover26: the second season is cached too after its load")
+    AssertEq(hv.loads, 2, "hover26: still no new load after both seasons are cached")
 
     if m.failures = 0 then
         print "ALL TESTS PASSED"

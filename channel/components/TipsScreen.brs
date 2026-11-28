@@ -1,60 +1,112 @@
-' TipsScreen - "Tips and Help" (polish build 00018), the
-' bottom entry of the side menu. One static page of short,
-' plain lines explaining what the channel does and which
-' keys do it. No network, no state: Back (scene-handled)
-' returns, Left opens the side menu like everywhere else,
-' and * still bubbles to quick search. (Note: * on the Live
-' TV screen is the one scoped exception - there it opens the
-' focused program's full info instead; see the Live TV
-' section below.)
+' TipsScreen - "Tips and Help" (build 00027 redesign;
+' first built 00018), the bottom entry of the side menu.
+'
+' Up to build 00026 this was one static Label fed ~30 long
+' lines hardcoded in init() - a wall of text whose longest
+' lines ran off the right edge of the owner's TV. Build
+' 00027 moves ALL copy and paging into the pure library
+' lib/HelpPages.brs (pages of short plain lines, every one
+' fit-asserted against the 1152px content column in the
+' host suite) and this screen only RENDERS the current
+' page: it builds one Label per block into pageHost, in
+' the app's own type (page title LargeBold white, section
+' heads MediumBold white, body lines Small in #C9D4E8 on
+' a generous 34px pitch), inside the strict safe area
+' (x=64, width 1152, ending at 1216; body ends above the
+' footer). The footer carries the paging hint, one dot
+' per page (accent for the current page) and a "1 of 3"
+' counter.
+'
+' Keys: Right/Left turn the page through HelpPagerKey;
+' Left on page 1 opens the side menu (page 1 is the left
+' edge - the channel-wide rule). Back is scene-handled
+' and never consumed here; * still bubbles to quick
+' search. No network, no state beyond the pager.
 
 sub init()
-    body = m.top.FindNode("tipsBody")
-    lines = [
-        "Getting around",
-        "Press Left at the edge of any screen to open the menu.",
-        "Press * at any time to search - the * Search hint is on the home screen.",
-        "OK opens the highlighted title. Hold a direction to keep scrolling at a steady pace; let go to stop.",
-        "The menu shows your Premium time left under Tips and Help - when it runs out it says Needs Payment.",
-        "",
-        "Watching",
-        "Play picks up right where you left off.",
-        "On a show's page, pick a season, then an episode, to start watching.",
-        "While a title plays, press OK to pause and open the control panel - OK is the only key that pauses.",
-        "With the panel open, Left and Right choose a control and OK uses it: Play, skip back or forward 10 seconds, Subtitles.",
-        "The panel's top row is the seek bar itself. When it is selected, Left and Right drag it - the time preview moves, but nothing jumps until you press OK to go there; Back cancels and stays where you were. Press Down to step from the seek bar to the buttons, and Up to go back to the bar.",
-        "The remote's rewind and fast-forward buttons skip 10 seconds while you watch. Apart from dragging the selected seek bar, the arrow keys never skip or seek - they only work the panel.",
-        "For a show, the panel also has Prev Ep and Next Ep when there is an episode either side - OK on one jumps to it.",
-        "Back puts the panel away; left alone, it drops away by itself after 20 seconds.",
-        "Subtitles: open the control panel, choose Subtitles, then use Up and Down to pick a caption (CC) track and OK to use it - the player remembers your choice.",
-        "",
-        "Your lists",
-        "On any title page, Add to List saves that title to a list you name.",
-        "My Lists, in the menu, is where all your lists live.",
-        "Press * on a highlighted episode to favorite it or add it to a list.",
-        "A heart next to an episode marks it as one of your favorites.",
-        "",
-        "Live TV",
-        "Pick Live TV in the menu and the guide opens on the USA channels, showing what is on now and next - just like cable.",
-        "OK on a program that is on now plays the channel right away. OK on a later program shows when it starts.",
-        "Press * on a program in the guide to see its full summary and times.",
-        "Press Up at the top row of the guide for Categories and Search. The Search Channels button searches channel names and program titles.",
-        "Hold Left or Right in the guide to move through the day faster.",
-        "On a live channel, the control panel's bar follows the current program's schedule. Channels with a catch-up archive can be dragged and skipped back like a recording; on a plain live channel the skip buttons are dimmed and the badge just says LIVE - there is nothing to skip back into."
-    ]
-    text = ""
-    for i = 0 to lines.Count() - 1
-        if i > 0 then text += Chr(10)
-        text += lines[i]
+    m.pager = HelpPagerNew()
+    m.pageHost = m.top.FindNode("pageHost")
+    m.dotsHost = m.top.FindNode("dotsHost")
+    m.pageNum = m.top.FindNode("pageNum")
+    buildPage()
+end sub
+
+' Rebuild the whole page: clear pageHost, lay the current
+' page's blocks down the column, then refresh the dots
+' and the counter. Called on init and on every page turn.
+sub buildPage()
+    host = m.pageHost
+    while host.GetChildCount() > 0
+        host.RemoveChild(host.GetChild(0))
+    end while
+    pages = HelpPages()
+    blocks = pages[m.pager.page]
+    y = 40
+    for each block in blocks
+        kind = block.kind
+        if kind = "gap" then
+            y = y + 20
+        else
+            if kind = "head" then y = y + 14
+            lab = CreateObject("roSGNode", "Label")
+            lab.translation = [64, y]
+            lab.width = 1152
+            lab.text = block.text
+            if kind = "title" then
+                lab.height = 52
+                lab.color = "0xFFFFFFFF"
+                lab.font = "font:LargeBoldSystemFont"
+                y = y + 70
+            else if kind = "head" then
+                lab.height = 40
+                lab.color = "0xFFFFFFFF"
+                lab.font = "font:MediumBoldSystemFont"
+                y = y + 48
+            else
+                lab.height = 30
+                lab.color = "0xC9D4E8FF"
+                lab.font = "font:SmallSystemFont"
+                y = y + 34
+            end if
+            host.AppendChild(lab)
+        end if
     end for
-    body.text = text
+    buildDots()
+    m.pageNum.text = (m.pager.page + 1).ToStr() + " of " + HelpPageCount().ToStr()
+end sub
+
+' One small square per page under the hint: accent red
+' for the page being read, slate for the rest.
+sub buildDots()
+    host = m.dotsHost
+    while host.GetChildCount() > 0
+        host.RemoveChild(host.GetChild(0))
+    end while
+    for i = 0 to HelpPageCount() - 1
+        dot = CreateObject("roSGNode", "Rectangle")
+        dot.translation = [i * 18, 0]
+        dot.width = 10
+        dot.height = 10
+        if i = m.pager.page then
+            dot.color = "0xC1121FFF"
+        else
+            dot.color = "0x33415EFF"
+        end if
+        host.AppendChild(dot)
+    end for
 end sub
 
 function setParams(params as object) as void
 end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press and key = "left" then
+    if not press then return false
+    result = HelpPagerKey(m.pager, key)
+    if result = "page" then
+        buildPage()
+        return true
+    end if
+    if result = "menu" then
         scene = m.top.getScene()
         if scene <> invalid then scene.callFunc("openSideMenu")
         return true

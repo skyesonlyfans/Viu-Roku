@@ -3,27 +3,33 @@
   <script type="text/brightscript" uri="pkg:/components/PosterCell.brs" />
   <interface>
     <field id="posterUrl" type="string" onChange="onPoster" />
-    <field id="titleText" type="string" onChange="onTitle" />
     <field id="progress" type="float" onChange="onProgress" />
   </interface>
   <children>
-    <!-- Tile 176x220 since build 00025 (was 216x272): the
-         poster rows shrank so the hero banner and its
-         description breathe and the next row can peek at
-         the bottom of the Home wall. -->
-    <Rectangle id="tile" width="176" height="220" color="0x16203AFF" />
-    <Poster id="poster" translation="[5,5]" width="166" height="184"
-            loadDisplayMode="scaleToZoom" />
+    <!-- Build 00028 (Skye-ordered final touch): the poster IS
+         the cell. The gray tile backing (0x16203A plate) and
+         the under-poster title label are GONE - the title
+         already shows in the Home hero beside the rating and
+         again on the Details page, so a third copy under
+         every poster was redundant ("no more ugly gray
+         banner or redundant titles"). The poster fills the
+         whole 176x220 cell (the footprint is unchanged since
+         00025, so wall geometry and the focus frame are
+         untouched) and still renders scaleToFit - whole art,
+         no crop (00027). Aspect slack inside the cell shows
+         the screen background, never a backing plate. -->
+    <Poster id="poster" width="176" height="220"
+            loadDisplayMode="scaleToFit" />
     <!-- Resume progress (build 00024): a Netflix-style bar
-         riding the poster's bottom edge, painted only when
-         the item carries a real in-progress resume point
+         riding the cell's bottom edge, painted only when the
+         item carries a real in-progress resume point
          (lib/Parser.brs ResumeFraction). Track is a muted
-         slate; the fill is channel red (#C1121F, 00025). -->
-    <Rectangle id="progTrack" translation="[5,190]" width="166" height="4"
+         slate; the fill is channel red (#C1121F, 00025).
+         Since 00028 it spans the full cell width at the
+         cell's bottom edge (was the 166-wide poster box). -->
+    <Rectangle id="progTrack" translation="[0,216]" width="176" height="4"
                color="0x3A4763FF" visible="false" />
-    <Rectangle id="progFill" translation="[5,190]" width="2" height="4"
+    <Rectangle id="progFill" translation="[0,216]" width="2" height="4"
                color="0xC1121FFF" visible="false" />
-    <Label id="cellTitle" translation="[5,198]" width="166" height="20"
-           color="0xE8EEF8FF" font="font:SmallBoldSystemFont" ellipsizeMode="on" text="" />
   </children>
 </component>

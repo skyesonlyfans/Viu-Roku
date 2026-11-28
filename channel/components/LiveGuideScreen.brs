@@ -629,6 +629,20 @@ sub updatePreview()
         m.pvTime.text = chanName
         m.pvDesc.text = ""
     end if
+    fitPvTitle()
+end sub
+
+' Preview title fit (build 00027, lib/TextFit.brs): pvTitle
+' is MediumBold in a 1000px box with ellipsize on; a corpus
+' of long programme titles overflows that box under the
+' estimator, so an overflowing title steps down to
+' SmallBold in place rather than truncating at Medium.
+sub fitPvTitle()
+    if TextFitEstWidth(m.pvTitle.text, TextFitMediumPx()) <= 1000 then
+        m.pvTitle.font = "font:MediumBoldSystemFont"
+    else
+        m.pvTitle.font = "font:SmallBoldSystemFont"
+    end if
 end sub
 
 ' Shift the time window (in 60-minute steps) until the

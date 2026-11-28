@@ -15,9 +15,15 @@
 ' playback UI.
 '
 ' THE INPUT MODEL (00021, refined bindingly in 00022):
-'   * OK - and only OK (plus the remote's Play key, treated
-'     as OK) - toggles play/pause. Direction keys NEVER
-'     pause or resume anything by themselves.
+'   * OK - and only OK - activates a panel control.
+'     The remote's Play/Pause key ONLY toggles play/pause
+'     and NEVER activates anything (build 00027, Skye-
+'     ordered: with Next Ep highlighted, pressing Play
+'     jumped episodes - Play had been treated as OK in
+'     the panel branches below; that equivalence is now
+'     confined to the panel-HIDDEN branch, where toggling
+'     is all Play can do). Direction keys NEVER pause or
+'     resume anything by themselves.
 '   * The panel (context menu) is visible ONLY while paused:
 '     OK while playing pauses AND raises it; it also stays
 '     up while the subtitle menu is open. While playing with
@@ -38,10 +44,14 @@
 '     activates the focused item. Activating Play resumes
 '     and drops the panel; seek items seek and keep the
 '     panel (still paused); Subtitles (CC) opens the menu.
-'     For a series episode the panel also carries Prev Ep
-'     / Next Ep items (when the links reply offered them):
-'     OK on one jumps - episode navigation lives HERE and
-'     nowhere else (00022).
+'     For a series episode the panel also carries a
+'     Next Ep item (when the links reply offered one):
+'     OK on it jumps - episode navigation lives HERE and
+'     nowhere else (00022). (Build 00027, Skye-ordered:
+'     the previous-episode item was REMOVED entirely -
+'     Skye ruled a previous-episode jump "isn't possible"
+'     for this service, so the control, its action and
+'     all of its state plumbing are gone.)
 '   * Subtitle menu: Up/Down choose (the screen's list owns
 '     those keys), OK selects and returns to the panel,
 '     Back returns to the panel.
@@ -54,18 +64,18 @@
 ' Panel state AA (quoted keys, the house rule):
 '   { "visible": bool, "focus": int, "shownAtMs": int,
 '     "mode": "bar" | "subs",
-'     "hasPrev": bool, "hasNext": bool,
+'     "hasNext": bool,
 '     "liveSeekable": bool,
 '     "scrubbing": bool, "scrubSec": int,
 '     "scrubMin": int, "scrubMax": int }
 ' "focus" indexes PlayerPanelControlsFor(state, isLive);
 ' in "subs" mode the screen's own list focus applies and
 ' "focus" is left untouched so closing the menu returns
-' to the Subtitles control. "hasPrev"/"hasNext" are the
-' current episode's neighbours (set by the screen from
-' the links reply): they gate the Prev Ep / Next Ep
-' panel items - the ONLY episode navigation there is
-' (build 00022).
+' to the Subtitles control. "hasNext" is the current
+' episode's next neighbour (set by the screen from the
+' links reply): it gates the Next Ep panel item - the
+' ONLY episode navigation there is (build 00022; the
+' previous-episode neighbour was removed in 00027).
 '
 ' BUILD 00023 ADDITIONS:
 '   * "seek" - the seek bar is a panel item (the panel's
@@ -102,7 +112,7 @@ function PlayerPanelTimeoutMs() as integer
 end function
 
 function PlayerPanelNew() as object
-    return { "visible": false, "focus": 0, "shownAtMs": 0, "mode": "bar", "hasPrev": false, "hasNext": false, "liveSeekable": false, "scrubbing": false, "scrubSec": 0, "scrubMin": 0, "scrubMax": 0 }
+    return { "visible": false, "focus": 0, "shownAtMs": 0, "mode": "bar", "hasNext": false, "liveSeekable": false, "scrubbing": false, "scrubSec": 0, "scrubMin": 0, "scrubMax": 0 }
 end function
 
 ' The control ids on the bar, left to right. VOD leads
@@ -122,9 +132,11 @@ function PlayerPanelControls(isLive as boolean) as object
 end function
 
 ' The control list for a specific panel state: the base
-' list plus, for series playback, the episode items the
-' state flags offer - "prevep" ahead of the base list,
-' "nextep" just before Subtitles. Live never carries
+' list plus, for series playback, the episode item the
+' state flag offers - "nextep" just before Subtitles
+' (build 00027: the previous-episode item that used to
+' lead the list was removed entirely, Skye-ordered).
+' Live never carries
 ' episode items; a seekable live stream gains the "seek"
 ' item at the head. This is the list "focus" indexes,
 ' the list PlayerKey moves within, and the list the
@@ -143,7 +155,6 @@ function PlayerPanelControlsFor(state as object, isLive as boolean) as object
         return ctrls
     end if
     out = []
-    if GetBoolCI(state, "hasPrev") then out.Push("prevep")
     for each c in ctrls
         if c = "subs" and GetBoolCI(state, "hasNext") then out.Push("nextep")
         out.Push(c)
@@ -183,16 +194,49 @@ function PlayerPanelLabel(id as string, videoState as string) as string
     if id = "ff" then return "+10s"
     if id = "seek" then return "Seek"
     if id = "subs" then return "Subtitles"
-    if id = "prevep" then return "Prev Ep"
     if id = "nextep" then return "Next Ep"
     return id
 end function
 
 ' Show the panel (or keep it up) and restart the idle
 ' clock. Any d-pad/OK press during playback routes here.
+' Build 00027 round 2: Show is SELECTION-NEUTRAL by
+' design - it is also the clock-refresh call the subtitle
+' menu paths (open/close/browse) use, and a refresh must
+' never yank the selection. Genuine OPENS go through
+' PlayerPanelOpen below instead.
 sub PlayerPanelShow(state as object, nowMs as integer)
     state["visible"] = true
     state["shownAtMs"] = nowMs
+end sub
+
+' Open the panel FOR THE VIEWER (build 00027 round 2,
+' Skye-ordered): EVERY user-visible open starts with the
+' Play/Pause control selected. The bug this fixes: the
+' panel state AA persisted its focus index across
+' hide/show (PlayerPanelHide resets mode/scrubbing but
+' not focus), so reopening could land on the seek bar or
+' +10s and the next OK would seek instead of toggling
+' play/pause. Open = Show + selection reset: mode out of
+' "subs", any scrub dropped (never committed), and focus
+' pointed at "playpause" through PlayerPanelFocusId -
+' the same focus-by-id machinery setParams uses to open
+' a live panel on Play/Pause (PlayerScreen, build 00023).
+' The focus-by-id machinery indexes the control list for
+' a given isLive, so Open takes isLive exactly as that
+' setParams call does; "playpause" exists in every list
+' shape (VOD, series, plain live, seekable live), so the
+' reset lands on Play/Pause in all of them. The screen
+' converts ONLY its genuine open paths to this call
+' (the pauseshow key branch, the observed-pause
+' reconcile "show", handlePlayToggle's pause branch,
+' and the showPanel helper); the subtitle menu's
+' clock-refresh calls keep plain PlayerPanelShow.
+sub PlayerPanelOpen(state as object, nowMs as integer, isLive as boolean)
+    PlayerPanelShow(state, nowMs)
+    state["mode"] = "bar"
+    state["scrubbing"] = false
+    PlayerPanelFocusId(state, isLive, "playpause")
 end sub
 
 sub PlayerPanelHide(state as object)
@@ -320,15 +364,17 @@ sub PlayerPanelRefocus(state as object, isLive as boolean, keepId as string)
     state["focus"] = f
 end sub
 
-' Set the episode-neighbour flags (the screen calls this
+' Set the episode-neighbour flag (the screen calls this
 ' from setParams and after every episode jump) WITHOUT
 ' stranding the focus: the 00022 screen poked the flags
 ' directly, so a jump that changed the list slid the
 ' highlight onto a different control than the one the
-' viewer was looking at.
-sub PlayerPanelSetEpisodes(state as object, hasPrev as boolean, hasNext as boolean)
+' viewer was looking at. Build 00027 (Skye-ordered):
+' only the NEXT neighbour remains - the previous-
+' episode flag and its parameter are gone with the
+' control they gated.
+sub PlayerPanelSetEpisodes(state as object, hasNext as boolean)
     keepId = PlayerPanelFocusedId(state, false)
-    state["hasPrev"] = hasPrev
     state["hasNext"] = hasNext
     PlayerPanelRefocus(state, false, keepId)
 end sub
@@ -447,9 +493,25 @@ end function
 '               keys in any non-menu state (00022 - the
 '               FF/RW keys are the only direct seek source;
 '               Left/Right NEVER produce these actions)
-'   "jumpnext" / "jumpprev"  OK on the panel's Next Ep /
-'               Prev Ep items - the ONLY source of these
-'               actions (00022): no remote key emits them
+'   "jumpnext"  OK on the panel's Next Ep item - the ONLY
+'               source of this action (00022): no remote
+'               key emits it
+'   "playtoggle"  the remote's Play/Pause key while the
+'               panel is visible in ANY mode (build 00027,
+'               Skye-ordered): Play ONLY toggles play/
+'               pause and NEVER activates the focused
+'               control - before 00027 the panel branches
+'               treated Play as OK, so Play on a focused
+'               Next Ep jumped episodes, Play in the
+'               subtitle menu selected a track, and Play
+'               could begin/commit a scrub. The screen
+'               answers this action by cancelling any
+'               scrub WITHOUT committing, closing the
+'               subtitle menu WITHOUT selecting, then
+'               toggling play/pause. (With the panel
+'               HIDDEN, Play keeps its toggle actions -
+'               "pauseshow"/"resume" - which are play/
+'               pause behaviour, not selection.)
 '   "opensubs"  panel Subtitles item: open the subtitle menu
 '   "subselect" OK in the subtitle menu: apply the list's pick
 '   "closemenu" Back in the subtitle menu: return to the panel
@@ -475,7 +537,13 @@ function PlayerKey(state as object, key as string, isLive as boolean, playing as
             state["mode"] = "bar"
             return "closemenu"
         end if
-        if key = "OK" or key = "play" then return "subselect"
+        ' Build 00027: Play in the subtitle menu is a
+        ' play/pause toggle ONLY - it must never select
+        ' the list's pick (it returned "subselect" before,
+        ' as OK's twin). The screen closes the menu
+        ' without selecting, then toggles.
+        if key = "play" then return "playtoggle"
+        if key = "OK" then return "subselect"
         ' Up/Down belong to the menu's list; Left/Right and
         ' everything else are swallowed behind the menu.
         return "none"
@@ -500,7 +568,16 @@ function PlayerKey(state as object, key as string, isLive as boolean, playing as
             ' is swallowed - the scrub is modal until it is
             ' committed or cancelled.
             if key = "left" or key = "right" or key = "fastforward" or key = "rewind" then return "scrubmove"
-            if key = "OK" or key = "play" then
+            ' Build 00027: Play while scrubbing CANCELS
+            ' the scrub (the preview target is dropped,
+            ' exactly as Back's cancel drops it) and then
+            ' toggles play/pause - it must never COMMIT
+            ' the seek (it shared OK's branch before).
+            if key = "play" then
+                state["scrubbing"] = false
+                return "playtoggle"
+            end if
+            if key = "OK" then
                 state["scrubbing"] = false
                 return "scrubcommit"
             end if
@@ -518,12 +595,19 @@ function PlayerKey(state as object, key as string, isLive as boolean, playing as
             if isLive and not GetBoolCI(state, "liveSeekable") then return "none"
             return "seekback"
         end if
+        ' Build 00027: with the panel up, the Play/Pause
+        ' key is intercepted HERE - before any focused-
+        ' control logic - so it can only ever toggle.
+        ' Whatever has focus (seek bar, Next Ep, the
+        ' seek buttons, Subtitles), Play returns the one
+        ' "playtoggle" action and nothing else.
+        if key = "play" then return "playtoggle"
         id = PlayerPanelFocusedId(state, isLive)
         if id = "seek" then
             ' The seek bar is selected (00023): Left/Right
             ' or OK start scrubbing it. Down steps down to
             ' the button row; Up is already at the top row.
-            if key = "left" or key = "right" or key = "OK" or key = "play" then return "scrubbegin"
+            if key = "left" or key = "right" or key = "OK" then return "scrubbegin"
             if key = "down" then
                 PlayerPanelFocusId(state, isLive, "playpause")
                 return "move"
@@ -548,7 +632,7 @@ function PlayerKey(state as object, key as string, isLive as boolean, playing as
             end if
             return "none"
         end if
-        if key = "OK" or key = "play" then
+        if key = "OK" then
             if not PlayerPanelControlEnabled(state, isLive, id) then return "none"
             if id = "playpause" then
                 if playing then return "pause"
@@ -557,7 +641,6 @@ function PlayerKey(state as object, key as string, isLive as boolean, playing as
             end if
             if id = "rew" then return "seekback"
             if id = "ff" then return "seekfwd"
-            if id = "prevep" then return "jumpprev"
             if id = "nextep" then return "jumpnext"
             if id = "subs" then
                 state["mode"] = "subs"
@@ -569,7 +652,10 @@ function PlayerKey(state as object, key as string, isLive as boolean, playing as
         ' swallowed, and it never pauses.
         return "none"
     end if
-    ' Panel hidden. OK (or Play) is the ONLY pause/resume key.
+    ' Panel hidden. OK (or Play) is the ONLY pause/resume
+    ' key. Build 00027 keeps Play here deliberately: with
+    ' nothing open there is no control to activate, so
+    ' Play's toggle IS play/pause behaviour, not selection.
     if key = "OK" or key = "play" then
         if playing then
             PlayerPanelShow(state, nowMs)
@@ -616,15 +702,88 @@ end function
 ' Language, else "Track N". Each option:
 '   { "label", "trackName", "language" }
 ' trackName "" is Off (applying it clears subtitleTrack).
+'
+' Build 00027 round 2 (Skye-ordered, PRESENTATION ONLY -
+' every kept option's trackName stays byte-identical and
+' the engine mapping is untouched): her TV photo of a
+' 14+-track title showed raw source labels - "English 1"
+' through "English 5", "Spanish 0" through "Spanish 5",
+' and "(*)Danish" TWICE. The Danish doubling is the two
+' sources meeting with no cross-source dedupe: the Danish
+' sidecar is registered with the node via
+' content.SubtitleTracks (playCurrent), the OS fetches
+' the SRT and then RE-REPORTS that same track in
+' availableSubtitleTracks under its own trackName with a
+' decorated "(*)Danish" description - a different
+' TrackName string, so the by-TrackName dedupe above
+' kept both. The cleanup below therefore:
+'   1. strips leading "(*)" markers (and stray
+'      whitespace) from display labels;
+'   2. drops cross-source duplicates - same language,
+'      same cleaned base label, one sidecar + one node
+'      track - keeping the SIDECAR: subEnforce activates
+'      a track by assigning its trackName to
+'      video.subtitleTrack verbatim, and for a sideloaded
+'      track the value the node was registered with (and
+'      accepts) is the sidecar's caption URL from
+'      content.SubtitleTracks; the node entry is the OS's
+'      re-report of that same file (see the
+'      onAvailSubTracks note in PlayerScreen: sideloaded
+'      tracks are listed only once the OS has fetched
+'      them from their URLs). Exact-TrackName duplicates
+'      are still dropped first, as before;
+'   3. regroups numbering: source numbering is ignored
+'      ("English 1", "Spanish 0"); within each language
+'      a single kept track shows the bare language name,
+'      and multiple genuinely distinct kept tracks (same
+'      source, distinct trackNames) show "Language",
+'      "Language 2", "Language 3", ... in original order.
 function PlayerBuildSubOptions(sidecars as dynamic, nodeTracks as dynamic) as object
-    out = [{ "label": "Off", "trackName": "", "language": "" }]
+    raw = []
     seen = {}
-    PlayerAddSubOptions(out, seen, sidecars)
-    PlayerAddSubOptions(out, seen, nodeTracks)
+    PlayerCollectSubOptions(raw, seen, sidecars, "side")
+    PlayerCollectSubOptions(raw, seen, nodeTracks, "node")
+    ' Cross-source dedupe (rule 2 above): a candidate is
+    ' dropped when an already-kept option from the OTHER
+    ' source carries the same cleaned base label and a
+    ' compatible language (equal codes, or either side
+    ' silent about its language).
+    kept = []
+    for each cand in raw
+        drop = false
+        for each k in kept
+            if k.source <> cand.source and LCase(k.base) = LCase(cand.base) then
+                if k.langKey = cand.langKey or k.language = "" or cand.language = "" then drop = true
+            end if
+        end for
+        if not drop then kept.Push(cand)
+    end for
+    ' Regroup numbering (rule 3 above) and emit.
+    out = [{ "label": "Off", "trackName": "", "language": "" }]
+    counts = {}
+    for each cand in kept
+        gk = cand.langKey + "|" + LCase(cand.base)
+        n = 1
+        if counts.DoesExist(gk) then n = counts[gk] + 1
+        counts[gk] = n
+        label = cand.base
+        if n > 1 then label = cand.base + " " + n.ToStr()
+        out.Push({
+            "label": label,
+            "trackName": cand.trackName,
+            "language": cand.language
+        })
+    end for
     return out
 end function
 
-sub PlayerAddSubOptions(out as object, seen as object, src as dynamic)
+' Collect one source's tracks into the raw candidate
+' list, deduped by TrackName exactly as the pre-00027
+' builder deduped (a sidecar the node also reports under
+' the SAME TrackName appears once). Each candidate
+' carries its presentation-cleaned base label and its
+' language key alongside the untouched trackName.
+sub PlayerCollectSubOptions(raw as object, seen as object, src as dynamic, source as string)
     if type(src) <> "roArray" then return
     for each t in src
         if type(t) = "roAssociativeArray" then
@@ -633,16 +792,66 @@ sub PlayerAddSubOptions(out as object, seen as object, src as dynamic)
                 seen[tn] = true
                 label = GetStrCI(t, "Description")
                 if label = "" then label = GetStrCI(t, "Language")
-                if label = "" then label = "Track " + out.Count().ToStr()
-                out.Push({
-                    "label": label,
+                if label = "" then label = "Track " + (raw.Count() + 1).ToStr()
+                base = PlayerSubCleanBase(label)
+                lang = GetStrCI(t, "Language")
+                langKey = LCase(lang)
+                if langKey = "" then langKey = LCase(base)
+                raw.Push({
                     "trackName": tn,
-                    "language": GetStrCI(t, "Language")
+                    "language": lang,
+                    "base": base,
+                    "langKey": langKey,
+                    "source": source
                 })
             end if
         end if
     end for
 end sub
+
+' Trim plain spaces from both ends (a local helper: this
+' library's only Parser dependency stays the Get*CI
+' getters, as in the rest of the file).
+function PlayerSubTrim(s as string) as string
+    while Left(s, 1) = " "
+        s = Mid(s, 2)
+    end while
+    while Right(s, 1) = " " and Len(s) > 0
+        s = Left(s, Len(s) - 1)
+    end while
+    return s
+end function
+
+' The cleaned base label for display and dedupe: strip
+' leading "(*)" markers and stray whitespace (the node's
+' decorated sidecar re-reports), then strip a trailing
+' source number ("English 1" -> "English", "Spanish 0"
+' -> "Spanish") - the regroup numbering in
+' PlayerBuildSubOptions re-derives any numbering the
+' menu actually needs. A label that is nothing but a
+' marker/number keeps its trimmed original rather than
+' cleaning away to empty.
+function PlayerSubCleanBase(label as string) as string
+    s = PlayerSubTrim(label)
+    while Left(s, 3) = "(*)"
+        s = PlayerSubTrim(Mid(s, 4))
+    end while
+    i = Len(s)
+    while i > 0
+        c = Mid(s, i, 1)
+        if c >= "0" and c <= "9" then
+            i = i - 1
+        else
+            exit while
+        end if
+    end while
+    if i < Len(s) and i >= 1 and Mid(s, i, 1) = " " then
+        t = PlayerSubTrim(Left(s, i - 1))
+        if t <> "" then s = t
+    end if
+    if s = "" then s = PlayerSubTrim(label)
+    return s
+end function
 
 ' The option index matching a stored preference trackName
 ' (the subtitle choice persisted across plays), else 0

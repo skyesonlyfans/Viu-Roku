@@ -192,7 +192,7 @@ function openSideMenu() as void
     ' animation never gates input.
     m.menuHideTimer.control = "stop"
     m.menuSlideOut.control = "stop"
-    m.sideMenu.translation = [-320, 0]
+    m.sideMenu.translation = [-400, 0]
     m.sideMenu.visible = true
     m.menuSlideIn.control = "start"
     updateRail()

@@ -11,6 +11,7 @@
   <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
   <script type="text/brightscript" uri="pkg:/components/lib/Lists.brs" />
   <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TextFit.brs" />
   <children>
     <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
     <Label id="gridTitle" translation="[48,28]" width="900" height="44"
@@ -26,7 +27,7 @@
          be trusted to repeat. Mirrors ScrollTimerMs(). -->
     <Timer id="scrollTimer" duration="0.05" repeat="true" />
     <Group id="gridGroup" translation="[48,92]" />
-    <Label id="gridStatus" translation="[48,682]" width="1184" height="26"
+    <Label id="gridStatus" translation="[64,682]" width="1152" height="26"
            color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
   </children>
 </component>

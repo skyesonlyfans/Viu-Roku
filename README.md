@@ -1,4 +1,4 @@
-# Viu for Roku — Public Release V2 — Subtitles & Glass (build 00025)
+# Viu for Roku — Public Release V3 — UI Beauty (build 00028)
 
 A sideloaded Roku channel for viu.to, built as an API client for
 the same service the official Android app uses

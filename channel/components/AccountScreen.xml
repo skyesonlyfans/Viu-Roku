@@ -26,8 +26,17 @@
          appears in the channel. -->
     <Poster id="acctAvatar" translation="[932,96]" width="300" height="512"
             loadDisplayMode="scaleToFit" uri="pkg:/images/avatar_account_glass.png" />
-    <Label id="credit" translation="[892,620]" width="380" height="24"
-           color="#5F7194" font="font:SmallSystemFont" horizAlign="center"
+    <!-- Credit geometry (build 00027): the line measures
+         ~461px at the Small stand-in - wider than the old
+         380 box, whose centred overflow could reach past
+         the screen's right edge. The box is now 472 wide
+         and right-aligned so the line ends at x1232,
+         flush with the portrait's right edge. Same page,
+         same spot under the portrait - placement is one
+         of the channel's two credit placements and did
+         not move. -->
+    <Label id="credit" translation="[760,620]" width="472" height="24"
+           color="#5F7194" font="font:SmallSystemFont" horizAlign="right"
            text="Created by @SkyeProbably on Instagram" />
   </children>
 </component>

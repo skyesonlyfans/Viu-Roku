@@ -37,6 +37,72 @@
 ' bar as a scrubbable panel item (preview + OK commit +
 ' Back cancel), EPG-synced live progress with honest
 ' seekability, and focus re-anchoring on list changes.
+' Build 00026 - PLAYER REDESIGN (owner: the transparent
+' shadow/scrim behind the controls "looks terrible -
+' REMOVE it"): the panel is now FLAT, Apple TV / Netflix
+' style. No scrim (grad_glass_player.png deleted), no
+' glass pill buttons (glass_btn*.png deleted), no panel
+' behind the controls at all - and no legibility scrim
+' either; white/bold type floats directly over the
+' video. Title (+ Season/Episode info) sits clean at
+' the top-left; ONE thin 4px seek bar spans the width
+' with a small round knob (20px focused / 22px
+' scrubbing since build 00027 round 2),
+' elapsed left / remaining right under its ends; the
+' control row is flat glyph+label slots whose focus is
+' an accent underline + a one-step glyph grow + white
+' type (no backgrounds). The subtitle picker is a
+' small near-solid rounded card (sub_card.png). EVERY
+' proven mechanic is unchanged: PlayerKey still owns
+' every key (D-pad never seeks, FF/RW seek, panel only
+' while paused / on OK, 20s idle drop, scrub OK-commit /
+' Back-cancel), and the 00025 subtitle engine (wanted
+' state, subEnforce, availableSubtitleTracks observer,
+' "off" sentinel, releaseSubFocus-before-hide, focus
+' watchdog) is untouched - only paintPanel's geometry
+' and textures moved.
+' Build 00027 - TWO SKYE-ORDERED PLAYER FIXES (mechanics
+' only; the approved 00026 design is untouched): (1) the
+' previous-episode control is REMOVED entirely - Skye
+' ruled it "isn't possible" - so the panel, the machine
+' and this screen carry no trace of it; Next Ep stays.
+' (2) The Play/Pause key NEVER selects: PlayerKey now
+' returns a single "playtoggle" action for Play whenever
+' the panel is up in any mode, and handlePlayToggle below
+' cancels any scrub without committing, closes the
+' subtitle menu without selecting, then toggles
+' play/pause. OK is the only key that activates a panel
+' control. (The chain-failed retry at the top of
+' onKeyEvent still accepts Play/OK - that is pre-panel
+' error recovery with no panel open, audited and kept.)
+' Build 00027 round 2 - THREE MORE SKYE-ORDERED PLAYER
+' FIXES from her TV test of the round-1 build:
+' (1) SEEK BAR, PROFESSIONAL: her scrub photo showed the
+' bar as DOUBLED parallel red lines - the 4px accent
+' fill at y586 plus the focus underline at y594 read as
+' one broken double stroke. The underline node is
+' DELETED; the bar is one single line (slate track,
+' lighter-slate buffer, accent fill, all at y586/4px)
+' and the knob alone is the focus cue (20px focused,
+' 22px scrubbing, always centred on the bar centre
+' line y588 and the fill edge). The scrub preview label
+' moves from mid-screen to above the knob.
+' (2) PANEL OPEN ALWAYS DEFAULTS TO PLAY/PAUSE: the
+' panel state persisted its focus across hide/show, so
+' a reopen could land on the seek bar or +10s and the
+' next OK would seek. Every genuine open now routes
+' through lib PlayerPanelOpen (Show + selection reset
+' to Play/Pause); the subtitle menu's clock-refresh
+' calls keep plain PlayerPanelShow so browsing tracks
+' never has its selection yanked.
+' (3) SUBTITLE MENU CONTAINMENT + LABELS: the track
+' list is hard-clipped to exactly 7 rows inside its
+' card (it spilled below the card over the video and
+' reached the footer hint on a 14+-track title), the
+' hint is the card's footer, and the option labels are
+' cleaned in the library (presentation only: "(*)"
+' markers stripped, cross-source duplicates dropped,
+' source numbering regrouped).
 ' Progress is written to the service every 15s and on exit
 ' (POST save/history) so Continue Watching stays honest; live
 ' streams (titleType 3) skip history because the API's history is
@@ -68,21 +134,30 @@ sub init()
     m.progFill = m.top.FindNode("progFill")
     m.progBuffer = m.top.FindNode("progBuffer")
     m.progThumb = m.top.FindNode("progThumb")
-    m.barFocus = m.top.FindNode("barFocus")
     m.panelTime = m.top.FindNode("panelTime")
     m.panelTimeR = m.top.FindNode("panelTimeR")
     m.panelScrub = m.top.FindNode("panelScrub")
     m.liveBadge = m.top.FindNode("liveBadge")
     m.liveBadgeTxt = m.top.FindNode("liveBadgeTxt")
-    m.ctrlBg = []
+    m.ctrlFocus = []
     m.ctrlTxt = []
     m.ctrlGlyph = []
     ' Six button slots since build 00022: a series panel
-    ' can carry Prev Ep + Next Ep around the base controls.
+    ' can carry a Next Ep item among the base controls
+    ' (build 00027 removed the previous-episode item, so
+    ' five buttons is now the widest row; the sixth slot
+    ' simply stays unused). paintPanel paints the slots
+    ' DYNAMICALLY from PlayerPanelControlsFor and re-
+    ' centres the row by the actual button count, so a
+    ' removed item rebalances the row by itself - no slot
+    ' geometry lives here or in the XML to adjust.
     ' (The seek bar is not a slot - it is the wide row
-    ' above the buttons, build 00023.)
+    ' above the buttons, build 00023.) Build 00026: the
+    ' slots are FLAT - glyph + label + a focus underline
+    ' rectangle (ctrlFocus) - the glass button background
+    ' posters the slots used before are gone.
     for i = 0 to 5
-        m.ctrlBg.Push(m.top.FindNode("ctrlBg" + i.ToStr()))
+        m.ctrlFocus.Push(m.top.FindNode("ctrlFocus" + i.ToStr()))
         m.ctrlTxt.Push(m.top.FindNode("ctrlTxt" + i.ToStr()))
         m.ctrlGlyph.Push(m.top.FindNode("ctrlGlyph" + i.ToStr()))
     end for
@@ -155,12 +230,15 @@ end sub
 
 function setParams(params as object) as void
     m.spec = params
-    ' Episode neighbourhood from the links reply (series only):
-    ' next/previous season+episode, 0 when there is none.
+    ' Episode neighbourhood from the links reply (series
+    ' only): next season+episode, 0 when there is none.
+    ' Build 00027 (Skye-ordered): the previous-episode
+    ' fields the Details handoff still sends are no
+    ' longer read - the previous-episode jump they fed
+    ' was removed as impossible, so nothing here keeps
+    ' state for it.
     m.nextS = GetIntCI(params, "nextSeason")
     m.nextE = GetIntCI(params, "nextEpisode")
-    m.prevS = GetIntCI(params, "prevSeason")
-    m.prevE = GetIntCI(params, "prevEpisode")
     ' Fallback chain: the spec's urls list (best quality first) is
     ' walked one by one whenever the Video node errors, so a dead
     ' or malformed rendition falls through to the next instead of
@@ -188,13 +266,15 @@ function setParams(params as object) as void
     m.subWantSet = false
     m.subWantTrack = ""
     m.panel = PlayerPanelNew()
-    ' Episode neighbours become PANEL items (build 00022):
-    ' the library reads these flags off the panel state to
-    ' build the control list - Prev Ep / Next Ep exist only
-    ' here, never on a remote key. Set through the library
-    ' setter (build 00023) so the focus re-anchors by
-    ' control ID whenever the list changes shape.
-    PlayerPanelSetEpisodes(m.panel, (m.prevE <> invalid and m.prevE > 0), (m.nextE <> invalid and m.nextE > 0))
+    ' The next-episode neighbour becomes a PANEL item
+    ' (build 00022): the library reads this flag off the
+    ' panel state to build the control list - Next Ep
+    ' exists only here, never on a remote key. Set
+    ' through the library setter (build 00023) so the
+    ' focus re-anchors by control ID whenever the list
+    ' changes shape. (Build 00027: the setter's previous-
+    ' episode parameter is gone with its control.)
+    PlayerPanelSetEpisodes(m.panel, (m.nextE <> invalid and m.nextE > 0))
     ' A live panel opens focused on Play/Pause (build
     ' 00023, Eden's grade note): a plain live stream's
     ' first item is the DISABLED rewind button, and
@@ -444,6 +524,13 @@ sub onVideoState()
         wasSubs = (m.panel.mode = "subs")
         rec = PlayerPanelReconcile(m.panel, state, m.panelClock.TotalMilliseconds())
         if rec = "show" then
+            ' Build 00027 round 2: an observed pause raising
+            ' the panel is a genuine OPEN - reset the
+            ' selection to Play/Pause (PlayerPanelOpen) on
+            ' top of the reconcile's own Show, so a pause
+            ' the Video node handled internally also lands
+            ' on Play/Pause, never on a stale focus.
+            PlayerPanelOpen(m.panel, m.panelClock.TotalMilliseconds(), isLiveSpec())
             m.panelGroup.visible = true
             paintPanel()
         else if rec = "hide" then
@@ -589,22 +676,26 @@ sub onHistorySaved()
     m.top.RemoveChild(task)
 end sub
 
-' --- next / previous episode -------------------------------------------------
-' The app's player can PlayNext/PlayPrevious when the links
-' reply carried next_episode_*/previous_episode_*: it simply
-' re-calls series/links with the new season/episode. Mirror:
-' save the current episode's progress, fetch the target's
-' resume position (history/{is_series}/{code}/{episode_number}),
-' then its links, then rebuild the spec and play.
+' --- next episode ------------------------------------------------------------
+' The app's player can PlayNext when the links reply
+' carried next_episode_*: it simply re-calls series/links
+' with the new season/episode. Mirror: save the current
+' episode's progress, fetch the target's resume position
+' (history/{is_series}/{code}/{episode_number}), then its
+' links, then rebuild the spec and play.
 ' HOW JUMPS ARE TRIGGERED (build 00022, binding remote
-' spec): ONLY from the control panel - Prev Ep / Next Ep
-' are panel items activated with OK (lib/PlayerPanel.brs
-' emits "jumpnext"/"jumpprev" for nothing else). No remote
-' key jumps: the D-pad works the panel only, and FF/RW
-' seek within the current video. The targets live in
-' m.nextS/m.nextE/m.prevS/m.prevE, refreshed by every
-' links reply (setParams and onJumpLinksResult), and the
-' panel's hasPrev/hasNext flags mirror them.
+' spec): ONLY from the control panel - Next Ep is a panel
+' item activated with OK (lib/PlayerPanel.brs emits
+' "jumpnext" for nothing else). No remote key jumps: the
+' D-pad works the panel only, and FF/RW seek within the
+' current video. The target lives in m.nextS/m.nextE,
+' refreshed by every links reply (setParams and
+' onJumpLinksResult), and the panel's hasNext flag
+' mirrors it. Build 00027 (Skye-ordered): the mirrored
+' previous-episode jump was removed entirely - Skye
+' ruled it "isn't possible" - so the links reply's
+' previous_episode_* fields are no longer read anywhere
+' in this screen.
 
 sub jumpEpisode(s as integer, e as integer)
     if GetInt(m.spec, "titleType") <> 2 then return
@@ -713,16 +804,16 @@ sub onJumpLinksResult()
     if nm <> "" then m.spec["title"] = nm
     m.nextS = GetIntCI(rec, "next_episode_season")
     m.nextE = GetIntCI(rec, "next_episode_number")
-    m.prevS = GetIntCI(rec, "previous_episode_season")
-    m.prevE = GetIntCI(rec, "previous_episode_number")
-    ' The panel's episode items follow the NEW episode's
-    ' neighbours (build 00022), set through the library
-    ' setter (build 00023) so a list that changed shape
-    ' under a shown panel keeps the focus on the same
-    ' control ID instead of sliding it by index - Eden's
-    ' carried 00022 defect.
+    ' The panel's episode item follows the NEW episode's
+    ' next neighbour (build 00022), set through the
+    ' library setter (build 00023) so a list that changed
+    ' shape under a shown panel keeps the focus on the
+    ' same control ID instead of sliding it by index -
+    ' Eden's carried 00022 defect. (Build 00027: the
+    ' reply's previous_episode_* fields are not read -
+    ' the previous-episode jump is removed.)
     if m.panel <> invalid then
-        PlayerPanelSetEpisodes(m.panel, (m.prevE > 0), (m.nextE > 0))
+        PlayerPanelSetEpisodes(m.panel, (m.nextE > 0))
         if m.panel.visible then paintPanel()
     end if
     m.urlQueue = NormalizeQueue(urls)
@@ -818,12 +909,21 @@ function onKeyEvent(key as string, press as boolean) as boolean
     act = PlayerKey(m.panel, key, isLiveSpec(), playing, m.panelClock.TotalMilliseconds())
     if act = "pauseshow" then
         togglePlayPause()
+        ' Build 00027 round 2: a genuine OPEN - the panel
+        ' starts on Play/Pause every time (PlayerPanelOpen),
+        ' never on whatever control the last session left
+        ' focused.
+        PlayerPanelOpen(m.panel, m.panelClock.TotalMilliseconds(), isLiveSpec())
         m.panelGroup.visible = true
         paintPanel()
     else if act = "resume" then
         togglePlayPause()
     else if act = "resumehide" or act = "pause" then
         activateControl("playpause")
+    else if act = "playtoggle" then
+        ' Build 00027: Play/Pause pressed with the panel
+        ' up in some mode - it toggles and nothing else.
+        handlePlayToggle()
     else if act = "move" then
         paintPanel()
     else if act = "scrubbegin" then
@@ -851,11 +951,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
             hidePanel()
             jumpEpisode(m.nextS, m.nextE)
         end if
-    else if act = "jumpprev" then
-        if m.prevE <> invalid and m.prevE > 0 then
-            hidePanel()
-            jumpEpisode(m.prevS, m.prevE)
-        end if
     else if act = "exit" then
         saveHistory(true)
         m.timer.control = "stop"
@@ -882,7 +977,9 @@ end function
 
 sub showPanel()
     if m.hasPlayable <> true then return
-    PlayerPanelShow(m.panel, m.panelClock.TotalMilliseconds())
+    ' Build 00027 round 2: this helper IS an open path, so
+    ' it opens via PlayerPanelOpen (Play/Pause selected).
+    PlayerPanelOpen(m.panel, m.panelClock.TotalMilliseconds(), isLiveSpec())
     m.panelGroup.visible = true
     paintPanel()
 end sub
@@ -897,14 +994,16 @@ sub hidePanel()
     m.subPanel.visible = false
 end sub
 
-' The panel painter (build 00023 shape): title block +
-' LIVE badge, the seek bar row (1136 wide: buffered
-' layer where the node exposes it, red progress, thumb
-' when the bar is focused or scrubbing, elapsed left /
-' remaining right in the Netflix arrangement), a scrub
-' preview line while scrubbing, and the centred
-' icon+label button row. All state decisions stay in
-' lib/PlayerPanel.brs; this only renders them.
+' The panel painter (build 00023 shape; FLAT geometry
+' since build 00026): title block + LIVE badge at the
+' top-left, the thin seek bar row (1136 wide, 4px:
+' buffered layer where the node exposes it, red
+' progress, small knob when the bar is focused or
+' scrubbing, elapsed left / remaining right under the
+' bar's ends), a scrub preview line while scrubbing,
+' and the centred flat icon+label control row. All
+' state decisions stay in lib/PlayerPanel.brs; this
+' only renders them.
 sub paintPanel()
     if m.spec = invalid then return
     live = isLiveSpec()
@@ -935,11 +1034,11 @@ sub paintPanel()
         m.liveBadgeTxt.visible = true
         m.liveBadge.color = AccentRedARGB()
         if badgeTxt <> "LIVE" then m.liveBadge.color = "0x5F7194FF"
-        m.panelTitle.translation = [72 + badgeW + 14, 444]
+        m.panelTitle.translation = [72 + badgeW + 14, 40]
     else
         m.liveBadge.visible = false
         m.liveBadgeTxt.visible = false
-        m.panelTitle.translation = [72, 444]
+        m.panelTitle.translation = [72, 40]
         m.panelTitle.text = GetStrCI(m.spec, "title")
         info = ""
         if GetIntCI(m.spec, "titleType") = 2 then
@@ -952,6 +1051,7 @@ sub paintPanel()
     ' --- the seek bar row
     showBar = false
     fillFrac = 0.0
+    fillW = 0
     leftTxt = ""
     rightTxt = ""
     if live then
@@ -989,27 +1089,29 @@ sub paintPanel()
     m.progFill.visible = showBar
     m.panelTime.visible = showBar
     m.panelTimeR.visible = showBar
-    m.barFocus.visible = showBar and (focusedId = "seek")
+    ' Build 00027 round 2: NO bar focus underline - the
+    ' knob below is the bar's only focus cue (the deleted
+    ' underline at y594 doubled the 4px bar's stroke on
+    ' the owner's TV; see the header).
     m.progThumb.visible = showBar and (focusedId = "seek" or scrubbing)
     if showBar then
         if fillFrac < 0 then fillFrac = 0
         if fillFrac > 1 then fillFrac = 1
         fillW = Int(1136 * fillFrac)
         m.progFill.width = fillW
-        ' The thumb is a baked ROUND knob since build
-        ' 00025 (it was a 16x20 white rectangle - the
-        ' "small white square block" in the owner's
-        ' photo). It centres on the fill edge and grows
-        ' while a scrub is in flight.
-        if scrubbing then
-            m.progThumb.width = 32
-            m.progThumb.height = 32
-            m.progThumb.translation = [72 + fillW - 16, 544]
-        else
-            m.progThumb.width = 26
-            m.progThumb.height = 26
-            m.progThumb.translation = [72 + fillW - 13, 547]
-        end if
+        ' The thumb is a baked ROUND knob (build 00025;
+        ' build 00026 shrank it to the brief's "small
+        ' round knob"; build 00027 round 2: 20px when the
+        ' bar is focused, 22px while a scrub is in
+        ' flight). ONE centred computation for both
+        ' cases: centred on the fill edge (x = 72 +
+        ' fillW) and on the thin 4px bar's centre line
+        ' (y = 588) - translation is centre minus half
+        ' the size on both axes.
+        if scrubbing then kSize = 22 else kSize = 20
+        m.progThumb.width = kSize
+        m.progThumb.height = kSize
+        m.progThumb.translation = [72 + fillW - (kSize \ 2), 588 - (kSize \ 2)]
         m.panelTime.text = leftTxt
         m.panelTimeR.text = rightTxt
         ' Buffered layer: painted only when the node
@@ -1033,21 +1135,39 @@ sub paintPanel()
         m.progBuffer.visible = false
     end if
     ' --- scrub preview line
+    ' Build 00027 round 2: the preview sits ABOVE THE
+    ' KNOB (260 wide, centred on the fill edge, clamped
+    ' to the bar's span) instead of mid-screen, and the
+    ' text is one shape for live and VOD alike - "Jump
+    ' to " + the target clock (the live value is already
+    ' program-relative via PlayerLiveViewedProgress, so
+    ' the old live-only " in this program" suffix is
+    ' dropped as a presentation tidy-up).
     if scrubbing then
         tgt = GetIntCI(m.panel, "scrubSec")
         if live then
-            m.panelScrub.text = "Jump to " + PlayerFormatClock(PlayerLiveViewedProgress(GetIntCI(m.spec, "liveProgStartMin"), GetIntCI(m.spec, "liveProgEndMin"), playerNowMin(), PlayerLiveBehindSec(durSec, tgt)).elapsedSec) + " in this program"
+            m.panelScrub.text = "Jump to " + PlayerFormatClock(PlayerLiveViewedProgress(GetIntCI(m.spec, "liveProgStartMin"), GetIntCI(m.spec, "liveProgEndMin"), playerNowMin(), PlayerLiveBehindSec(durSec, tgt)).elapsedSec)
         else
             m.panelScrub.text = "Jump to " + PlayerFormatClock(tgt)
         end if
+        scrubX = 72 + fillW - 130
+        if scrubX < 72 then scrubX = 72
+        if scrubX > 948 then scrubX = 948
+        m.panelScrub.translation = [scrubX, 548]
         m.panelScrub.visible = true
     else
         m.panelScrub.visible = false
     end if
     ' --- the button row (the seek item is the bar above,
-    ' never a slot): centred as a group, glyph + label,
-    ' focused = red, disabled (plain-live seek buttons)
-    ' dimmed to slate.
+    ' never a slot): centred as a group, FLAT glyph +
+    ' label only (build 00026 - no background texture of
+    ' any kind). Focus is carried by three background-
+    ' free cues together: the glyph grows one step
+    ' (40 -> 44px), glyph + label turn full white, and a
+    ' 32x3 accent underline appears under the label.
+    ' Disabled (plain-live seek buttons) stays slate,
+    ' underline included, so a focused-but-inert control
+    ' still shows where the focus sits.
     ctrls = PlayerPanelControlsFor(m.panel, live)
     buttons = []
     for each c in ctrls
@@ -1061,34 +1181,36 @@ sub paintPanel()
             x = startX + i * 152
             enabled = PlayerPanelControlEnabled(m.panel, live, id)
             focused = (id = focusedId)
-            m.ctrlBg[i].visible = true
+            m.ctrlFocus[i].visible = focused
             m.ctrlTxt[i].visible = true
             m.ctrlGlyph[i].visible = true
-            m.ctrlBg[i].translation = [x, 624]
-            m.ctrlGlyph[i].translation = [x + 46, 630]
-            m.ctrlTxt[i].translation = [x, 682]
+            m.ctrlFocus[i].translation = [x + 54, 698]
+            m.ctrlTxt[i].translation = [x, 672]
             m.ctrlGlyph[i].uri = PlayerGlyphFor(id, m.video.state)
             m.ctrlTxt[i].text = PlayerPanelLabel(id, m.video.state)
-            ' Button backgrounds are baked liquid-glass
-            ' assets since build 00025 (rounded, milky
-            ' rim, soft shadow - assets-src/bake_glass.py);
-            ' the state is a texture swap now, not a flat
-            ' colour. Focused = deep-red glass (#C1121F).
+            if focused then
+                m.ctrlGlyph[i].width = 44
+                m.ctrlGlyph[i].height = 44
+                m.ctrlGlyph[i].translation = [x + 48, 624]
+            else
+                m.ctrlGlyph[i].width = 40
+                m.ctrlGlyph[i].height = 40
+                m.ctrlGlyph[i].translation = [x + 50, 626]
+            end if
             if not enabled then
-                m.ctrlBg[i].uri = "pkg:/images/glass_btn_disabled.png"
+                m.ctrlFocus[i].color = "0x55617DFF"
                 m.ctrlGlyph[i].blendColor = "0x55617DFF"
                 m.ctrlTxt[i].color = "#55617D"
             else if focused then
-                m.ctrlBg[i].uri = "pkg:/images/glass_btn_focus.png"
+                m.ctrlFocus[i].color = AccentRedARGB()
                 m.ctrlGlyph[i].blendColor = "0xFFFFFFFF"
                 m.ctrlTxt[i].color = "#FFFFFF"
             else
-                m.ctrlBg[i].uri = "pkg:/images/glass_btn.png"
                 m.ctrlGlyph[i].blendColor = "0xC9D4E8FF"
-                m.ctrlTxt[i].color = "#FFFFFF"
+                m.ctrlTxt[i].color = "#C9D4E8"
             end if
         else
-            m.ctrlBg[i].visible = false
+            m.ctrlFocus[i].visible = false
             m.ctrlTxt[i].visible = false
             m.ctrlGlyph[i].visible = false
         end if
@@ -1105,7 +1227,6 @@ function PlayerGlyphFor(id as string, videoState as string) as string
     if id = "rew" then return "pkg:/images/glyph_rew.png"
     if id = "ff" then return "pkg:/images/glyph_ff.png"
     if id = "subs" then return "pkg:/images/glyph_subs.png"
-    if id = "prevep" then return "pkg:/images/glyph_prev.png"
     if id = "nextep" then return "pkg:/images/glyph_next.png"
     return ""
 end function
@@ -1258,6 +1379,51 @@ sub togglePlayPause()
         m.video.control = "pause"
     else if m.video.state = "paused" then
         m.video.control = "resume"
+    end if
+end sub
+
+' Build 00027 (Skye-ordered): the screen's answer to
+' PlayerKey's "playtoggle" - the remote's Play/Pause key
+' pressed while the panel was up in ANY mode (bar focus,
+' scrubbing, subtitle menu open incl. its no-tracks empty
+' state; the subtitle LIST holds focus when it has tracks
+' and does not consume Play, so the key still reaches
+' onKeyEvent and PlayerKey - see the note there). The
+' rule is absolute: Play ONLY toggles play/pause; OK is
+' the only key that activates a panel control. Before
+' 00027 the machine treated Play as OK in the panel, so
+' Play on a focused Next Ep jumped episodes (Skye's
+' report), Play in the subtitle menu selected a track,
+' and Play could begin or commit a scrub.
+'   * A scrub in progress is cancelled WITHOUT
+'     committing: PlayerKey already dropped the scrub
+'     flag on this path, so the preview target is simply
+'     never seeked to; the glide machinery stops exactly
+'     as it does for the scrubcancel action.
+'   * The subtitle menu closes WITHOUT selecting, via
+'     the ordinary closeSubMenu path, so its focus
+'     release (releaseSubFocus-before-hide) and bar-mode
+'     restoration are preserved exactly.
+'   * Then play/pause toggles, and panel visibility
+'     follows the standing model the "pauseshow" /
+'     "resumehide" actions already produce: pausing
+'     shows the panel, resuming drops it.
+sub handlePlayToggle()
+    if GetBoolCI(m.panel, "scrubbing") then m.panel["scrubbing"] = false
+    stopScrubGlide()
+    if GetStrCI(m.panel, "mode") = "subs" then closeSubMenu()
+    wasPlaying = (m.video.state = "playing")
+    togglePlayPause()
+    if wasPlaying then
+        ' Build 00027 round 2: Play toggling to paused
+        ' RAISES the panel - a genuine open, so the
+        ' selection resets to Play/Pause (PlayerPanelOpen)
+        ' even though the toggle itself never selects.
+        PlayerPanelOpen(m.panel, m.panelClock.TotalMilliseconds(), isLiveSpec())
+        m.panelGroup.visible = true
+        paintPanel()
+    else
+        hidePanel()
     end if
 end sub
 

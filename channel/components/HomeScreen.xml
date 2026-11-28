@@ -9,6 +9,7 @@
   <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
   <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
   <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TextFit.brs" />
   <children>
     <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
     <!-- Hero billboard (polish build 00018): full-bleed
@@ -69,10 +70,10 @@
     <!-- The hero text block lives in its own group so the
          trailer preview can fade it as one sheet. -->
     <Group id="heroText">
-      <Label id="heroTitle" translation="[48,88]" width="760" height="56"
+      <Label id="heroTitle" translation="[48,88]" width="760" height="112"
              color="#FFFFFF" font="font:LargeBoldSystemFont" text=""
-             ellipsizeMode="on" />
-      <Label id="heroMeta" translation="[48,152]" width="760" height="28"
+             wrap="true" />
+      <Label id="heroMeta" translation="[48,152]" width="1000" height="28"
              color="#E8EEF8" font="font:SmallBoldSystemFont" text=""
              ellipsizeMode="on" />
       <Label id="heroDesc" translation="[48,188]" width="660" height="96"

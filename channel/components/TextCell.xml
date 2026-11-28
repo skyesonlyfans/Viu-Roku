@@ -7,8 +7,15 @@
   <children>
     <!-- 176x220 since build 00025, matching PosterCell so
          the Grid focus frame hugs text cells and poster
-         cells identically. -->
-    <Rectangle id="tile" width="176" height="220" color="0x1C2947FF" />
+         cells identically. Build 00027: the tile is now a
+         Poster showing the baked rounded card
+         (images/text_cell.png, 352x440 at 2x, radius 14 at
+         1x, same 0x1C2947 fill) instead of a square Rectangle,
+         so the My Lists action cards and list-name cells
+         round like the rest of the app. The radius stays
+         modest so the unchanged 186x230 focus frame still
+         reads cleanly around the card. -->
+    <Poster id="tile" width="176" height="220" uri="pkg:/images/text_cell.png" />
     <Label id="cellTitle" translation="[10,66]" width="156" height="88"
            color="0xFFFFFF" font="font:MediumSystemFont" wrap="true"
            horizAlign="center" text="" />

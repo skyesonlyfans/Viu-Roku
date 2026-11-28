@@ -69,7 +69,10 @@ sub init()
     ' horizontal pitch (12px gutters), SIX across; row
     ' headers get a 30px band; rows pitch at 264px. The
     ' same constants GridScreen uses, so every wall in the
-    ' channel breathes alike.
+    ' channel breathes alike. Build 00028 keeps the 176x220
+    ' footprint and pitches exactly: the cell is now pure
+    ' poster (no backing, no under-title), so nothing here
+    ' had to move - the hero above names the focused title.
     m.COLS = 6
     ' One row under the hero billboard (Netflix layout): the
     ' focused row is the visible row; the next row peeks at
@@ -264,7 +267,6 @@ sub renderRows()
             cell.translation = [(c - colWin) * m.PITCH_X, yBase + m.HEADER_H]
             inner.AppendChild(cell)
             cell.posterUrl = item.cover
-            cell.titleText = item.title
             if item.DoesExist("resumePos") then cell.progress = ResumeFraction(item.resumePos, item.resumeDur)
         end for
     end for
@@ -298,7 +300,6 @@ sub renderRows()
             pcell.translation = [(c - pcw) * m.PITCH_X, m.ROW_PITCH + m.HEADER_H]
             pg.AppendChild(pcell)
             pcell.posterUrl = pitem.cover
-            pcell.titleText = pitem.title
         end for
         inner.AppendChild(pg)
     end if
@@ -489,6 +490,25 @@ sub paintHero(item as object)
         uri = item.cover
     end if
     swapHeroBackdrop(uri)
+    ' Hero title fit (build 00027, lib/TextFit.brs): the
+    ' title wraps to up to two lines; the plan decides the
+    ' line count and any Large -> Medium step-down, and
+    ' heroMeta/heroDesc shift down when a second line is
+    ' taken so nothing overlaps. The XML default geometry
+    ' is the one-line layout.
+    plan = TextFitHeroTitlePlan(item.title)
+    if plan.fontPx = TextFitMediumPx() then
+        m.heroTitle.font = "font:MediumBoldSystemFont"
+    else
+        m.heroTitle.font = "font:LargeBoldSystemFont"
+    end if
+    if plan.twoLine then
+        m.heroMeta.translation = [48, 204]
+        m.heroDesc.translation = [48, 238]
+    else
+        m.heroMeta.translation = [48, 152]
+        m.heroDesc.translation = [48, 188]
+    end if
     m.heroTitle.text = item.title
     parts = []
     if item.year <> "" then parts.Push(item.year)

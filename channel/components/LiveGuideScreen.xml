@@ -10,6 +10,7 @@
   <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
   <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
   <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TextFit.brs" />
   <children>
     <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
     <Label id="guideTitle" translation="[48,24]" width="780" height="32"
@@ -20,14 +21,14 @@
          are drawn labels on rectangles - NOT focusable Button
          nodes; this screen keeps manual focus like the poster
          screens, and the focused action is painted red. -->
-    <Rectangle id="hdrCatBg" translation="[856,20]" width="176" height="40"
+    <Rectangle id="hdrCatBg" translation="[832,20]" width="176" height="40"
                color="0x1C2947FF" />
-    <Label id="hdrCatTxt" translation="[856,28]" width="176" height="24"
+    <Label id="hdrCatTxt" translation="[832,28]" width="176" height="24"
            color="#FFFFFF" font="font:SmallSystemFont" text="Categories"
            horizAlign="center" />
-    <Rectangle id="hdrSearchBg" translation="[1048,20]" width="184" height="40"
+    <Rectangle id="hdrSearchBg" translation="[1028,20]" width="188" height="40"
                color="0x1C2947FF" />
-    <Label id="hdrSearchTxt" translation="[1048,28]" width="184" height="24"
+    <Label id="hdrSearchTxt" translation="[1028,28]" width="188" height="24"
            color="#FFFFFF" font="font:SmallSystemFont" text="Search Channels"
            horizAlign="center" />
     <!-- Preview pane: the focused program big at the top. The
@@ -59,13 +60,13 @@
          190..590, panel 84..636 - nothing overlaps. -->
     <Group id="catPanel" visible="false">
       <Rectangle translation="[0,0]" width="1280" height="720" color="0x000000B3" />
-      <Rectangle translation="[340,84]" width="600" height="552" color="0x101A30FF" />
-      <Label translation="[372,108]" width="536" height="36"
+      <Rectangle translation="[360,84]" width="560" height="552" color="0x101A30FF" />
+      <Label translation="[392,108]" width="496" height="36"
              color="#FFFFFF" font="font:MediumBoldSystemFont" text="Categories" />
-      <Label translation="[372,150]" width="536" height="24"
+      <Label translation="[392,150]" width="496" height="24"
              color="#8FA3C8" font="font:SmallSystemFont"
              text="Pick a category to load its guide." />
-      <LabelList id="catList" translation="[372,190]" width="536" height="400" itemSize="[536,52]" itemSpacing="[0,6]" />
+      <LabelList id="catList" translation="[392,190]" width="496" height="400" itemSize="[496,52]" itemSpacing="[0,6]" />
     </Group>
     <!-- Program info overlay (build 00020): * on a focused
          program enlarges its summary and time details here.
@@ -90,7 +91,7 @@
          steps while a direction is held; key events cannot
          be trusted to repeat. Mirrors ScrollTimerMs(). -->
     <Timer id="scrollTimer" duration="0.05" repeat="true" />
-    <Label id="guideStatus" translation="[48,692]" width="1184" height="26"
+    <Label id="guideStatus" translation="[64,692]" width="1152" height="26"
            color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
   </children>
 </component>

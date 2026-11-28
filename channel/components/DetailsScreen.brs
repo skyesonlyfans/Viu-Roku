@@ -25,7 +25,22 @@ sub init()
     m.favBtn.ObserveField("buttonSelected", "onFavPressed")
     m.listBtn.ObserveField("buttonSelected", "onListPressed")
     m.seasonList.ObserveField("itemSelected", "onSeasonSelected")
+    m.seasonList.ObserveField("itemFocused", "onSeasonFocused")
     m.episodeList.ObserveField("itemSelected", "onEpisodeSelected")
+    ' Season-hover state (build 00026, lib/SeasonHover.brs):
+    ' the episode list follows the FOCUSED season; the
+    ' machine owns the per-season cache and the request
+    ' token that guards against stale completions.
+    m.hover = SeasonHoverNew()
+    ' Menu fit (build 00026, lib/TextFit.brs): the action
+    ' buttons are sized from the TextFit width constants -
+    ' the same values the XML declares statically - so
+    ' every label variant fits with no ellipsis truncation
+    ' (the 00025 build truncated "Remove from Favorites"
+    ' at minWidth 220 on the owner's TV).
+    m.playBtn.minWidth = DetailsPlayBtnW()
+    m.favBtn.minWidth = DetailsFavBtnW()
+    m.listBtn.minWidth = DetailsListBtnW()
     m.focusZone = "actions"
     m.actionIdx = 0
     m.isFavorite = false
@@ -62,6 +77,7 @@ function setParams(params as object) as void
     if params.DoesExist("openSeason") then m.openSeason = GetIntCI(params, "openSeason")
     if params.DoesExist("openEpisode") then m.openEpisode = GetIntCI(params, "openEpisode")
     m.titleLabel.text = GetStrCI(params, "title")
+    fitDetailsTitle()
     m.navTitle = GetStrCI(params, "title")
     ' Production build 00017: the V8 received-params dump is
     ' retired - the hand-off has been proven on hardware since
@@ -239,6 +255,20 @@ sub refreshPlayState()
     end if
 end sub
 
+' Details title fit (build 00027, lib/TextFit.brs): the
+' title is LargeBold in a 920px box; very long titles
+' (e.g. the Lord of the Rings films) overflow it under
+' the estimator, so an overflowing title steps down to
+' MediumBold rather than ellipsizing. Called after every
+' title write (nav paint and detail paint).
+sub fitDetailsTitle()
+    if TextFitEstWidth(m.titleLabel.text, TextFitLargePx()) <= 920 then
+        m.titleLabel.font = "font:LargeBoldSystemFont"
+    else
+        m.titleLabel.font = "font:MediumBoldSystemFont"
+    end if
+end sub
+
 function JoinStrings(parts as object, sep as string) as string
     out = ""
     for i = 0 to parts.Count() - 1
@@ -339,6 +369,10 @@ sub onSeasonsResult()
     m.seasonList.content = content
     if seasons.Count() > 0 then
         m.seasonHead.text = "Seasons"
+        ' A fresh seasons reply starts a new hover epoch:
+        ' cached episodes and request tokens from any
+        ' earlier reply are discarded with the state.
+        m.hover = SeasonHoverNew()
         showEpisodes(0)
         openRequestedEpisode()
     end if
@@ -378,11 +412,59 @@ function EpisodeName(ep as object) as string
     return nm
 end function
 
+' The selection path (click / episode-open target /
+' repaint): a season's episodes ride inside its seasons
+' reply record - there is no per-season episodes
+' endpoint - so "fetching" a season's episodes is
+' extracting them from the held record, here. The result
+' is banked in the hover cache, so a later hover of this
+' season is served instantly with no second extraction.
 sub showEpisodes(seasonIdx as integer)
+    if seasonIdx < 0 or seasonIdx >= m.seasons.Count() then return
+    episodes = GetArr(m.seasons[seasonIdx], "episodes")
+    SeasonHoverStore(m.hover, seasonIdx, episodes)
+    paintEpisodes(seasonIdx, episodes)
+end sub
+
+' Season hover (build 00026): the episode list follows
+' the FOCUSED season immediately, not only a clicked
+' one. The SeasonHover machine decides cached vs load
+' and issues the request token; a cached season paints
+' instantly from the banked episodes, a fresh one goes
+' through loadHoverEpisodes - the same extraction the
+' selection path uses (showEpisodes above).
+sub onSeasonFocused()
+    idx = m.seasonList.itemFocused
+    if idx < 0 or m.seasons = invalid or idx >= m.seasons.Count() then return
+    plan = SeasonHoverFocus(m.hover, idx)
+    if plan.action = "cached" then
+        paintEpisodes(idx, plan.episodes)
+    else
+        loadHoverEpisodes(idx, plan.token)
+    end if
+end sub
+
+' Complete one hover load: extract the season's episodes
+' (the existing fetch path), bank them in the cache, and
+' paint ONLY if this completion is still the latest
+' request for the currently focused season - a stale
+' completion for a season the viewer has already moved
+' past is discarded by SeasonHoverShouldApply and never
+' overwrites the focused season's list.
+sub loadHoverEpisodes(seasonIdx as integer, token as integer)
+    if seasonIdx < 0 or seasonIdx >= m.seasons.Count() then return
+    episodes = GetArr(m.seasons[seasonIdx], "episodes")
+    SeasonHoverStore(m.hover, seasonIdx, episodes)
+    if not SeasonHoverShouldApply(m.hover, token, seasonIdx) then return
+    paintEpisodes(seasonIdx, episodes)
+end sub
+
+' Paint one season's episodes (shared by the selection
+' path, the hover path and the favorite-marker repaint).
+sub paintEpisodes(seasonIdx as integer, episodes as object)
     if seasonIdx < 0 or seasonIdx >= m.seasons.Count() then return
     m.currentSeasonIdx = seasonIdx
     m.currentSeason = m.seasons[seasonIdx]
-    episodes = GetArr(m.currentSeason, "episodes")
     m.episodes = episodes
     seasonNum = GetIntCI(m.currentSeason, "season_number")
     ' Favorite episodes (polish build 00018, local store -
@@ -1242,6 +1324,7 @@ sub paintDetailFields(f as object, fromTmdb as boolean)
     else
         m.titleLabel.text = f.name
     end if
+    fitDetailsTitle()
     if f.cover <> "" then m.cover.uri = f.cover
     if f.backdrop <> "" then m.backdrop.uri = f.backdrop
     m.hasBackdrop = f.backdrop <> ""
