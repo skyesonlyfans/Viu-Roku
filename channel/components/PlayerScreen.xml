@@ -62,9 +62,9 @@
          place when focused. -->
     <Group id="panelGroup" visible="false">
       <Poster id="panelScrim" translation="[0,380]" width="1280" height="340"
-              uri="pkg:/images/grad_player.png" />
+              uri="pkg:/images/grad_glass_player.png" />
       <Rectangle id="liveBadge" translation="[72,450]" width="62" height="28"
-                 color="0xFF3131FF" visible="false" />
+                 color="0xC1121FFF" visible="false" />
       <Label id="liveBadgeTxt" translation="[72,450]" width="62" height="28"
              horizAlign="center" vertAlign="center" color="#FFFFFF"
              font="font:SmallBoldSystemFont" text="LIVE" visible="false" />
@@ -76,40 +76,45 @@
              horizAlign="center" color="#FFFFFF"
              font="font:MediumBoldSystemFont" text="" visible="false" />
       <Rectangle id="barFocus" translation="[66,554]" width="1148" height="22"
-                 color="0xFF313133" visible="false" />
+                 color="0xC1121F33" visible="false" />
       <Rectangle id="progTrack" translation="[72,560]" width="1136" height="10"
                  color="0x3A4763FF" />
       <Rectangle id="progBuffer" translation="[72,560]" width="0" height="10"
                  color="0x71809EFF" visible="false" />
       <Rectangle id="progFill" translation="[72,560]" width="0" height="10"
-                 color="0xFF3131FF" />
-      <Rectangle id="progThumb" translation="[64,555]" width="16" height="20"
-                 color="0xFFFFFFFF" visible="false" />
+                 color="0xC1121FFF" />
+      <!-- Round seek knob (build 00025): a baked glass-red
+           disc (knob.png); paintPanel centres it on the
+           fill edge and grows it while scrubbing. It was a
+           16x20 white Rectangle - the "small white square
+           block" in the owner's photo of the 00024 player. -->
+      <Poster id="progThumb" translation="[61,547]" width="26" height="26"
+              uri="pkg:/images/knob.png" visible="false" />
       <Label id="panelTime" translation="[72,584]" width="320" height="24"
              color="#FFFFFF" font="font:SmallSystemFont" text="" />
       <Label id="panelTimeR" translation="[888,584]" width="320" height="24"
              horizAlign="right" color="#C9D4E8" font="font:SmallSystemFont" text="" />
-      <Rectangle id="ctrlBg0" translation="[72,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlBg0" translation="[72,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
       <Poster id="ctrlGlyph0" translation="[118,630]" width="48" height="48" />
       <Label id="ctrlTxt0" translation="[72,682]" width="140" height="18"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Rectangle id="ctrlBg1" translation="[224,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlBg1" translation="[224,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
       <Poster id="ctrlGlyph1" translation="[270,630]" width="48" height="48" />
       <Label id="ctrlTxt1" translation="[224,682]" width="140" height="18"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Rectangle id="ctrlBg2" translation="[376,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlBg2" translation="[376,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
       <Poster id="ctrlGlyph2" translation="[422,630]" width="48" height="48" />
       <Label id="ctrlTxt2" translation="[376,682]" width="140" height="18"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Rectangle id="ctrlBg3" translation="[528,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlBg3" translation="[528,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
       <Poster id="ctrlGlyph3" translation="[574,630]" width="48" height="48" />
       <Label id="ctrlTxt3" translation="[528,682]" width="140" height="18"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Rectangle id="ctrlBg4" translation="[680,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlBg4" translation="[680,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
       <Poster id="ctrlGlyph4" translation="[726,630]" width="48" height="48" />
       <Label id="ctrlTxt4" translation="[680,682]" width="140" height="18"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
-      <Rectangle id="ctrlBg5" translation="[832,624]" width="140" height="78" color="0x1C2947FF" />
+      <Poster id="ctrlBg5" translation="[832,624]" width="140" height="78" uri="pkg:/images/glass_btn.png" />
       <Poster id="ctrlGlyph5" translation="[878,630]" width="48" height="48" />
       <Label id="ctrlTxt5" translation="[832,682]" width="140" height="18"
              horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
@@ -122,7 +127,7 @@
          is the one child that takes focus in this screen,
          and only while the menu is open. -->
     <Group id="subPanel" visible="false">
-      <Rectangle translation="[880,120]" width="352" height="480" color="0x101A30F2" />
+      <Poster translation="[880,120]" width="352" height="480" uri="pkg:/images/glass_panel.png" />
       <Label translation="[904,140]" width="304" height="28"
              color="#FFFFFF" font="font:MediumBoldSystemFont" text="Subtitles" />
       <LabelList id="subList" translation="[904,180]" width="304" height="360"

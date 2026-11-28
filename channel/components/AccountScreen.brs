@@ -79,7 +79,7 @@ sub onAccountResult()
     if expires <> "" then lines.Push("Premium expires:  " + expires)
     created = GetStrCI(data, "Account_Created_on")
     if created <> "" then lines.Push("Member since:  " + created)
-    lines.Push("Version:  Public Release V2 — Polished Beta (build 00024)")
+    lines.Push("Version:  Public Release V2 — Subtitles & Glass (build 00025)")
     if lines.Count() = 1 then lines.Push("Signed in.")
     text = ""
     for i = 0 to lines.Count() - 1

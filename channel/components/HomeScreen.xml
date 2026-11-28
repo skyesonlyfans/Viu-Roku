@@ -19,17 +19,21 @@
          the 00018 version faked it with seven flat alpha
          rectangles at hard steps, which the owner saw as
          chunky vertical banding across the backdrop. A
-         256-step smoothstep ramp cannot band. -->
-    <Poster id="heroBackdrop" width="1280" height="296" loadDisplayMode="scaleToZoom" />
+         256-step smoothstep ramp cannot band.
+         Hero height 336 since build 00025 (was 296): the
+         poster rows shrank (176x220 tiles), so the hero
+         takes the freed space and the text never crowds
+         the first row. -->
+    <Poster id="heroBackdrop" width="1280" height="336" loadDisplayMode="scaleToZoom" />
     <!-- Crossfade partner (build 00024): the incoming
          backdrop loads HERE, invisible, and only when it
          reports ready do the fade animations swap the two
          posters - no hard cut, and never a fade into a
          still-loading (blank) image. The gradient rides
          above both. -->
-    <Poster id="heroBackdropB" width="1280" height="296" loadDisplayMode="scaleToZoom"
+    <Poster id="heroBackdropB" width="1280" height="336" loadDisplayMode="scaleToZoom"
             opacity="0.0" visible="false" />
-    <Poster id="heroGradient" width="1280" height="296" uri="pkg:/images/grad_hero.png" />
+    <Poster id="heroGradient" width="1280" height="336" uri="pkg:/images/grad_hero.png" />
     <Animation id="heroFadeA" duration="0.25" repeat="false" easeFunction="inOutQuad">
       <FloatFieldInterpolator fieldToInterp="heroBackdrop.opacity"
                               key="[0.0, 1.0]" keyValue="[1.0, 0.0]" />
@@ -42,20 +46,53 @@
       <FloatFieldInterpolator fieldToInterp="heroBackdrop.opacity"
                               key="[0.0, 1.0]" keyValue="[0.0, 1.0]" />
     </Animation>
+    <!-- Trailer preview layer (build 00025): a second
+         Video node confined to the hero rectangle. After
+         5 s of settled hover on a title whose links carry
+         a trailer_url, the hero text fades out and this
+         node plays the trailer MUTED. It is never focused
+         (keys keep belonging to this screen), it stops and
+         hides on any navigation, and it carries no
+         subtitle tracks (the app skips subtitles for
+         trailers too). Gated by TrailerPreviewsEnabled()
+         in lib/Config.brs. -->
+    <Video id="heroVideo" width="1280" height="336" enableUI="false"
+           visible="false" />
+    <Animation id="heroTextOut" duration="0.5" repeat="false" easeFunction="inOutQuad">
+      <FloatFieldInterpolator fieldToInterp="heroText.opacity"
+                              key="[0.0, 1.0]" keyValue="[1.0, 0.0]" />
+    </Animation>
     <Label id="logo" text="VIU" translation="[48,24]" width="120" height="40"
-           color="#FF3131" font="font:MediumBoldSystemFont" />
+           color="#C1121F" font="font:MediumBoldSystemFont" />
     <Label id="searchHint" text="* Search" translation="[1052,24]" width="180" height="24"
            horizAlign="right" color="#8FA3C8" font="font:SmallSystemFont" />
-    <Label id="heroTitle" translation="[48,84]" width="760" height="56"
-           color="#FFFFFF" font="font:LargeBoldSystemFont" text=""
-           ellipsizeMode="on" />
-    <Label id="heroMeta" translation="[48,148]" width="760" height="28"
-           color="#E8EEF8" font="font:SmallBoldSystemFont" text=""
-           ellipsizeMode="on" />
-    <Label id="heroDesc" translation="[48,184]" width="660" height="72"
-           color="#C9D4E8" font="font:SmallSystemFont" wrap="true" text="" />
-    <Group id="rowsGroup" translation="[48,312]" />
+    <!-- The hero text block lives in its own group so the
+         trailer preview can fade it as one sheet. -->
+    <Group id="heroText">
+      <Label id="heroTitle" translation="[48,88]" width="760" height="56"
+             color="#FFFFFF" font="font:LargeBoldSystemFont" text=""
+             ellipsizeMode="on" />
+      <Label id="heroMeta" translation="[48,152]" width="760" height="28"
+             color="#E8EEF8" font="font:SmallBoldSystemFont" text=""
+             ellipsizeMode="on" />
+      <Label id="heroDesc" translation="[48,188]" width="660" height="96"
+             color="#C9D4E8" font="font:SmallSystemFont" wrap="true" text="" />
+    </Group>
+    <Group id="rowsGroup" translation="[48,352]" />
+    <!-- Peek shadow (build 00025): a baked gradient strip
+         (transparent -> solid navy) laid over the bottom
+         edge of the rows viewport. The next row's header
+         and poster tops render UNDER it (see renderRows'
+         clipped peek group), so the row below reads as
+         waiting in shadow - the Netflix fade. -->
+    <Poster id="peekShadow" translation="[0,618]" width="1280" height="54"
+            uri="pkg:/images/grad_peek.png" />
     <Timer id="heroTimer" duration="0.6" repeat="false" />
+    <!-- Trailer hover timer (build 00025): half-second
+         ticks check the pure TrailerDue rule against the
+         settle timestamp; browsing (which restarts the
+         settle) can never trip it. -->
+    <Timer id="trailerTimer" duration="0.5" repeat="true" />
     <!-- Held-scroll glide timer (build 00021): while a
          direction is held, this fires the steps - the key
          events themselves cannot be trusted to repeat.

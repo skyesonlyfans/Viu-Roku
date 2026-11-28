@@ -51,13 +51,14 @@ def save(img, name):
 
 
 # --- hero: left ramp (text side) + bottom ramp (into rows) --
+# Height 336 since build 00025 (hero grew when rows shrank).
 def hero_alpha(x, y):
     left = 242.0 * (1.0 - smoothstep(x / 1000.0))
-    bottom = 242.0 * smoothstep((y - 118.0) / 178.0)
+    bottom = 242.0 * smoothstep((y - 134.0) / 202.0)
     return max(left, bottom)
 
 
-save(ramp_image(1280, 296, hero_alpha), "grad_hero.png")
+save(ramp_image(1280, 336, hero_alpha), "grad_hero.png")
 
 # --- details title scrim: soft 2D fade behind title/meta ---
 def dtitle_alpha(x, y):

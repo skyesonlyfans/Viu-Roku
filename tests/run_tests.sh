@@ -308,9 +308,9 @@ p17_check() {
 p17_absent() {
     if grep -q "$2" "$3"; then return 1; else return 0; fi
 }
-# Superseded in build 00024: the manifest pin names the
-# CURRENT build; it read 00023 in the build-00023 round.
-grep -q 'build_version=00024' channel/manifest; p17_check "manifest is build 00024 (00017 shape, current build)" $?
+# Superseded in build 00025: the manifest pin names the
+# CURRENT build; it read 00024 in the build-00024 round.
+grep -q 'build_version=00025' channel/manifest; p17_check "manifest is build 00025 (00017 shape, current build)" $?
 # --- focus can only be content on the poster screens
 p17_absent x '<Button' channel/components/HomeScreen.xml; p17_check "HomeScreen.xml has no Button nodes (no top menu)" $?
 p17_absent x '<Button' channel/components/GridScreen.xml; p17_check "GridScreen.xml has no Button nodes (New Search button deleted)" $?
@@ -363,7 +363,9 @@ grep -q 'In My List' channel/components/DetailsScreen.brs; p17_check "Details bu
 # --- focus frame is edges only, never an opaque fill
 for f in HomeScreen GridScreen; do
     grep -q 'function buildFocusFrame' channel/components/$f.brs; p17_check "$f builds an edge focus frame" $?
-    grep -qF '[0, 0, 226, 5]' channel/components/$f.brs; p17_check "$f frame top edge is a 5px strip" $?
+    # Superseded in build 00025: tiles shrank to 176x220,
+    # so the frame's top edge is the 186-wide strip.
+    grep -qF '[0, 0, 186, 5]' channel/components/$f.brs; p17_check "$f frame top edge is a 5px strip (186 wide, 00025 tiles)" $?
     p17_absent x 'frame.width = 224' channel/components/$f.brs; p17_check "$f has no solid 224-wide focus rectangle" $?
     p17_absent x 'frame.height = 280' channel/components/$f.brs; p17_check "$f has no solid 280-tall focus rectangle" $?
 done
@@ -376,9 +378,9 @@ grep 'id="episodeList"' channel/components/DetailsScreen.xml | grep -q 'height="
 # measured/scoped is deleted entirely; the build19 stage pins
 # the absence channel-wide.
 p17_absent x 'showRaw' channel/components/DetailsScreen.brs; p17_check "no showRaw remains in DetailsScreen (strip deleted, 00019)" $?
-# Superseded in build 00024: the release is now the
-# Polished Beta; the version line names it exactly.
-grep -q 'Public Release V2 — Polished Beta (build 00024)' channel/components/AccountScreen.brs; p17_check "Account shows the release version line (Public Release V2 - Polished Beta, build 00024)" $?
+# Superseded in build 00025: the release is now
+# Subtitles & Glass; the version line names it exactly.
+grep -q 'Public Release V2 — Subtitles & Glass (build 00025)' channel/components/AccountScreen.brs; p17_check "Account shows the release version line (Public Release V2 - Subtitles & Glass, build 00025)" $?
 if [ "$P17_FAIL" -ne 0 ]; then
     echo "PROD-17 STRUCTURAL CHECK FAILED"
     exit 1
@@ -419,11 +421,14 @@ grep -q 'm.ROWS_VIS = 1' channel/components/HomeScreen.brs; p18_check "one row u
 grep -q 'id="searchHint"' channel/components/HomeScreen.xml; p18_check "Home shows the * Search hint" $?
 grep -q 'text="\* Search"' channel/components/HomeScreen.xml; p18_check "the hint names the * key and Search" $?
 # --- spacing rhythm + premium focus frame
-grep -q 'm.PITCH_X = 228' channel/components/HomeScreen.brs; p18_check "Home poster pitch is 228 (12px gutters)" $?
-grep -q 'm.PITCH_X = 228' channel/components/GridScreen.brs; p18_check "Grid poster pitch matches Home (228)" $?
-grep -q 'm.HEADER_H = 34' channel/components/HomeScreen.brs; p18_check "Home row headers get the 34px band" $?
+# Superseded in build 00025: tiles shrank (176x220), so
+# the pitch is 188, headers 30px, and the glow carries the
+# deep-red accent's alpha form.
+grep -q 'm.PITCH_X = 188' channel/components/HomeScreen.brs; p18_check "Home poster pitch is 188 (12px gutters, 00025 tiles)" $?
+grep -q 'm.PITCH_X = 188' channel/components/GridScreen.brs; p18_check "Grid poster pitch matches Home (188)" $?
+grep -q 'm.HEADER_H = 30' channel/components/HomeScreen.brs; p18_check "Home row headers get the 30px band (00025)" $?
 for f in HomeScreen GridScreen; do
-    grep -q '0xFF313140' channel/components/$f.brs; p18_check "$f focus frame has the soft glow outline" $?
+    grep -q '0xC1121F40' channel/components/$f.brs; p18_check "$f focus frame has the soft glow outline (deep red, 00025)" $?
     grep -q 'scaleRotateCenter' channel/components/$f.brs; p18_check "$f focus frame scales about the cell centre" $?
 done
 # --- held-direction scrolling wiring
@@ -687,8 +692,8 @@ grep -q 'refreshPremium()' channel/components/MainScene.brs; b21_check "the draw
 b21_absent x '"premium"' channel/components/MainScene.brs; b21_check "the Premium row is NOT a menu target (never focusable)" $?
 grep -q 'Premium time left' channel/components/TipsScreen.brs; b21_check "Tips explains the Premium counter" $?
 grep -q 'only key that pauses' channel/components/TipsScreen.brs; b21_check "Tips teaches the OK-only pause model" $?
-# Superseded in build 00024 (was 00022, then 00023).
-grep -q 'build 00024' channel/components/AccountScreen.brs; b21_check "the account screen reports the current build (00024 now)" $?
+# Superseded in build 00025 (was 00022, 00023, 00024).
+grep -q 'build 00025' channel/components/AccountScreen.brs; b21_check "the account screen reports the current build (00025 now)" $?
 if [ "$B21_FAIL" -ne 0 ]; then
     echo "BUILD-21 STRUCTURAL CHECK FAILED"
     exit 1
@@ -794,7 +799,9 @@ grep -q 'function PlayerPanelScrubStep' channel/components/lib/PlayerPanel.brs; 
 grep -q '"scrubcommit"' channel/components/lib/PlayerPanel.brs; b23_check "the machine commits a scrub only on OK" $?
 grep -q '"scrubcancel"' channel/components/lib/PlayerPanel.brs; b23_check "the machine cancels a scrub on Back" $?
 grep -q 'm.video.seek = GetIntCI(m.panel, "scrubSec")' channel/components/PlayerScreen.brs; b23_check "the screen seeks the node ONLY from the commit path" $?
-grep -q 'uri="pkg:/images/grad_player.png"' channel/components/PlayerScreen.xml; b23_check "the panel scrim is the baked gradient" $?
+# Superseded in build 00025: the panel scrim is the GLASS
+# edition of the baked gradient (milky rim + sheen).
+grep -q 'uri="pkg:/images/grad_glass_player.png"' channel/components/PlayerScreen.xml; b23_check "the panel scrim is the baked GLASS gradient (00025)" $?
 grep -q 'id="progThumb"' channel/components/PlayerScreen.xml; b23_check "the seek bar paints a thumb" $?
 grep -q 'id="progBuffer"' channel/components/PlayerScreen.xml; b23_check "the seek bar has the buffered layer (painted when the node exposes it)" $?
 grep -q 'HasField("bufferedPosition")' channel/components/PlayerScreen.brs; b23_check "the buffered layer is probed, never assumed" $?
@@ -884,12 +891,91 @@ b24_absent x 'Viu stream failed' channel/components/PlayerScreen.brs; b24_check 
 grep -q 'signalBeacon("AppLaunchComplete")' channel/components/MainScene.brs; b24_check "Scene fires the AppLaunchComplete performance beacon" $?
 grep -q 'sub hideDrawerNow' channel/components/MainScene.brs; b24_check "hard-hide paths share hideDrawerNow (Eden hygiene)" $?
 # --- release naming (Polished Beta Prerelease)
-grep -q 'Polished Beta (build 00024)' channel/components/AccountScreen.brs; b24_check "Account version line names the Polished Beta" $?
+# Superseded in build 00025: the release is Subtitles &
+# Glass now; the Polished Beta line is history.
+grep -q 'Subtitles & Glass (build 00025)' channel/components/AccountScreen.brs; b24_check "Account version line names Subtitles & Glass (00025)" $?
 if [ "$B24_FAIL" -ne 0 ]; then
     echo "BUILD-24 STRUCTURAL CHECK FAILED"
     exit 1
 fi
 echo "build24: crossfade, drawer slide, resume bars and copy shapes hold"
+
+echo "== structural: build 00025 (Subtitles Rebuilt / Deep Red / Small Rows + Peek / Trailer Previews / Glass Player)"
+# Build 00025's five items, pinned by shape: the subtitle
+# engine (language mapping, caption-mode enforcement,
+# focus-order fix + watchdog), the deep-red accent sweep,
+# the smaller-row geometry with the clipped peek, the
+# trailer preview lifecycle, and the baked glass player.
+B25_FAIL=0
+b25_check() {
+    if [ "$2" -eq 0 ]; then
+        echo "ok - build25: $1"
+    else
+        echo "STRUCTURAL FAIL: build25: $1"
+        B25_FAIL=1
+    fi
+}
+b25_absent() {
+    if grep -q "$2" "$3"; then return 1; else return 0; fi
+}
+# --- deep red: token owned once, old value nowhere
+grep -q 'function AccentRed' channel/components/lib/Config.brs; b25_check "Config owns the accent token" $?
+grep -q '#C1121F' channel/components/lib/Config.brs; b25_check "the accent is deep crimson #C1121F" $?
+if grep -rq 'FF3131' channel/components channel/source; then B25_OLD=1; else B25_OLD=0; fi
+b25_check "no trace of the old bright-red accent remains in channel source" $B25_OLD
+for f in HomeScreen GridScreen PlayerScreen LiveGuideScreen; do
+    grep -q 'AccentRedARGB()' channel/components/$f.brs; b25_check "$f takes the accent from the token" $?
+done
+grep -q '#C1121F' channel/components/MainScene.xml; b25_check "the drawer/logo literals carry the deep red" $?
+grep -q '0xC1121FFF' channel/components/PosterCell.xml; b25_check "the resume fill carries the deep red" $?
+grep -q '0xC1121FFF' channel/components/PlayerScreen.xml; b25_check "the player progress fill carries the deep red" $?
+# --- subtitles rebuilt
+grep -q 'function Iso6391ToRoku' channel/components/lib/Parser.brs; b25_check "Parser maps ISO 639-1 to Roku's 639-2/B codes" $?
+grep -q 'Iso6391ToRoku(GetStrCI' channel/components/lib/Parser.brs; b25_check "ExtractSubtitles routes iso_lang through the mapper" $?
+grep -q 'sub subEnforce' channel/components/PlayerScreen.brs; b25_check "the player has the subtitle enforcement engine" $?
+grep -q 'globalCaptionMode' channel/components/PlayerScreen.brs; b25_check "the engine drives the global caption mode with the track" $?
+grep -q 'ObserveField("availableSubtitleTracks"' channel/components/PlayerScreen.brs; b25_check "the engine re-asserts when the node's track list settles" $?
+grep -q 'stored = "off"' channel/components/PlayerScreen.brs; b25_check "an explicit Off persists as the off sentinel (distinct from never-chosen)" $?
+grep -q 'sub releaseSubFocus' channel/components/PlayerScreen.brs; b25_check "the player has the focus-release helper" $?
+CSM_REL=$(awk '/^sub closeSubMenu/,/^end sub/' channel/components/PlayerScreen.brs | grep -n 'releaseSubFocus()' | head -1 | cut -d: -f1)
+CSM_HIDE=$(awk '/^sub closeSubMenu/,/^end sub/' channel/components/PlayerScreen.brs | grep -n 'm.subPanel.visible = false' | head -1 | cut -d: -f1)
+[ -n "$CSM_REL" ] && [ -n "$CSM_HIDE" ] && [ "$CSM_REL" -lt "$CSM_HIDE" ]; b25_check "closeSubMenu releases the list focus BEFORE hiding its container (the menu-break fix)" $?
+grep -q 'scene.dialog = invalid' channel/components/PlayerScreen.brs; b25_check "the panel tick carries the focus watchdog (dialog-guarded)" $?
+# --- smaller rows + peek
+grep -q 'm.COLS = 6' channel/components/HomeScreen.brs; b25_check "Home shows six posters across (00025 tiles)" $?
+grep -q 'm.ROW_PITCH = 264' channel/components/HomeScreen.brs; b25_check "Home rows pitch at 264 (00025 tiles)" $?
+grep -q 'm.PITCH_Y = 238' channel/components/GridScreen.brs; b25_check "Grid rows pitch at 238 (00025 tiles)" $?
+grep -q 'm.PAGE = 12' channel/components/GridScreen.brs; b25_check "Grid pages hold 12 cells (6x2 at the new size)" $?
+grep -q 'width="176" height="220"' channel/components/PosterCell.xml; b25_check "PosterCell tile is 176x220" $?
+grep -q 'width="176" height="220"' channel/components/TextCell.xml; b25_check "TextCell tile matches PosterCell (176x220)" $?
+grep -q 'height="336"' channel/components/HomeScreen.xml; b25_check "the hero grew to 336 tall" $?
+grep -q 'translation="\[48,352\]"' channel/components/HomeScreen.xml; b25_check "the rows start under the taller hero (y352)" $?
+grep -q 'clippingRect' channel/components/HomeScreen.brs; b25_check "the next row peeks through a clipped group (header + poster tops)" $?
+grep -q 'grad_peek.png' channel/components/HomeScreen.xml; b25_check "the peek shadow strip is declared over the rows viewport" $?
+# --- trailer previews
+grep -q 'function ExtractTrailerUrl' channel/components/lib/Parser.brs; b25_check "Parser extracts the links payload's trailer_url" $?
+grep -q 'function TrailerDue' channel/components/lib/Parser.brs; b25_check "Parser owns the pure 5s hover rule" $?
+grep -q 'function TrailerPreviewsEnabled' channel/components/lib/Config.brs; b25_check "the feature has a single kill-switch flag" $?
+if grep 'id="heroVideo"' channel/components/HomeScreen.xml | grep -q 'enableUI="false"'; then B25_HV=0; else B25_HV=1; fi
+b25_check "the hero trailer node exists with its native UI off" $B25_HV
+grep -q 'm.trailerVideo.mute = true' channel/components/HomeScreen.brs; b25_check "the preview is muted before play" $?
+grep -q 'sub startTrailer' channel/components/HomeScreen.brs; b25_check "Home implements the preview start" $?
+grep -q 'sub stopTrailer' channel/components/HomeScreen.brs; b25_check "Home implements the preview stop" $?
+b25_absent x 'trailerVideo.SetFocus' channel/components/HomeScreen.brs; b25_check "the trailer node is never focused (it cannot eat keys)" $?
+# --- glass player
+for img in glass_btn.png glass_btn_focus.png glass_btn_disabled.png knob.png grad_glass_player.png glass_panel.png grad_peek.png; do
+    [ -f channel/images/$img ]; b25_check "glass asset ships: $img" $?
+done
+[ -f assets-src/bake_glass.py ]; b25_check "the glass bake script is in assets-src" $?
+if grep -A1 'id="progThumb"' channel/components/PlayerScreen.xml | grep -q 'knob.png'; then B25_KNOB=0; else B25_KNOB=1; fi
+b25_check "the seek thumb is the baked round knob" $B25_KNOB
+grep -q 'glass_btn_focus.png' channel/components/PlayerScreen.brs; b25_check "the focused button state is the deep-red glass" $?
+grep -q 'glass_panel.png' channel/components/PlayerScreen.xml; b25_check "the subtitle menu sits on the baked glass panel" $?
+if [ "$B25_FAIL" -ne 0 ]; then
+    echo "BUILD-25 STRUCTURAL CHECK FAILED"
+    exit 1
+fi
+echo "build25: subtitle engine, deep red, small rows + peek, trailers and glass shapes hold"
 
 echo "== package currency: viu-channel.zip matches the source tree"
 # Added at Eden's direction in the 00017 grade round: the

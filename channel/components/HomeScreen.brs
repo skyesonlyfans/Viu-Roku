@@ -61,20 +61,43 @@ sub init()
     m.heroFadeA.ObserveField("state", "onHeroFadeState")
     m.heroFadeB.ObserveField("state", "onHeroFadeState")
     m.top.ObserveField("focusedChild", "onFocusChanged")
-    ' Poster wall geometry (matches PosterCell 216x272).
-    ' Polish build 00018 spacing rhythm: cells sit on a 228px
-    ' horizontal pitch (12px gutters between posters), row
-    ' headers get a 34px band in the larger header font, and
-    ' rows pitch at 312px - the same constants GridScreen
-    ' uses, so every wall in the channel breathes alike.
-    m.COLS = 5
+    ' Poster wall geometry (matches PosterCell 176x220).
+    ' Build 00025 shrank the tiles (216x272 -> 176x220) so
+    ' the hero billboard could grow to 336px and the next
+    ' row's posters - not just its header - peek under the
+    ' shadow strip at the bottom. Cells sit on a 188px
+    ' horizontal pitch (12px gutters), SIX across; row
+    ' headers get a 30px band; rows pitch at 264px. The
+    ' same constants GridScreen uses, so every wall in the
+    ' channel breathes alike.
+    m.COLS = 6
     ' One row under the hero billboard (Netflix layout): the
-    ' focused row is the visible row; the next row's header
-    ' peeks at the bottom as the scroll affordance.
+    ' focused row is the visible row; the next row peeks at
+    ' the bottom as the scroll affordance.
     m.ROWS_VIS = 1
-    m.PITCH_X = 228
-    m.ROW_PITCH = 312
-    m.HEADER_H = 34
+    m.PITCH_X = 188
+    m.ROW_PITCH = 264
+    m.HEADER_H = 30
+    ' Trailer previews (build 00025): the hover clock, the
+    ' per-title trailer URL cache (videoId -> URL, "" for a
+    ' title known to have none), and the preview state
+    ' machine (idle / fetching / armed / playing). The
+    ' Video node is confined to the hero rectangle, muted,
+    ' never focused - see the trailer section below.
+    m.heroClock = CreateObject("roTimespan")
+    m.heroSettledMs = 0
+    m.trailerVideo = m.top.FindNode("heroVideo")
+    m.heroText = m.top.FindNode("heroText")
+    m.heroTextOut = m.top.FindNode("heroTextOut")
+    m.trailerTimer = m.top.FindNode("trailerTimer")
+    m.trailerTimer.ObserveField("fire", "onTrailerTick")
+    m.trailerVideo.ObserveField("state", "onTrailerVideoState")
+    m.trailerTimer.control = "start"
+    m.trailerCache = {}
+    m.trailerForId = 0
+    m.trailerFetchId = 0
+    m.trailerState = "idle"
+    m.trailerTask = invalid
     ' Timer-driven held scrolling (lib/Scroll.brs, build
     ' 00021): the pure machine owns press/hold/release; this
     ' screen owns the Timer node that fires the steps while
@@ -188,6 +211,7 @@ sub onHomeResult()
         m.heroItem = m.rowsData[0].items[0]
         paintHero(m.heroItem)
         runHeroDetail(m.heroItem.videoId)
+        noteHeroSettled(m.heroItem)
     end if
     renderRows()
 end sub
@@ -244,19 +268,39 @@ sub renderRows()
             if item.DoesExist("resumePos") then cell.progress = ResumeFraction(item.resumePos, item.resumeDur)
         end for
     end for
-    ' Next-row peek: the header of the row below the window,
-    ' dimmed, at the bottom of the group - the affordance that
-    ' there is more to browse (rows themselves render only
-    ' inside the window).
+    ' Next-row peek: the row below the window shows its
+    ' header AND the tops of its posters, clipped to a 48px
+    ' band at the bottom of the group (build 00025; up to
+    ' 00024 only the dimmed header showed). The screen lays
+    ' the baked peek-shadow strip (grad_peek.png) over this
+    ' band, so the waiting row sits under a soft shadow -
+    ' the affordance that there is more to browse. The
+    ' clip rect is in the peek group's own coordinates
+    ' (the group sits at the inner group's origin).
     if m.rowWin + m.ROWS_VIS < m.rowsData.Count() then
-        peek = CreateObject("roSGNode", "Label")
-        peek.translation = [0, m.ROWS_VIS * m.ROW_PITCH]
-        peek.width = 1184
-        peek.height = m.HEADER_H
-        peek.color = "0x8FA3C8FF"
-        peek.font = "font:MediumBoldSystemFont"
-        peek.text = m.rowsData[m.rowWin + m.ROWS_VIS].header
-        inner.AppendChild(peek)
+        peekRow = m.rowsData[m.rowWin + m.ROWS_VIS]
+        pg = CreateObject("roSGNode", "Group")
+        pg.clippingRect = [0, m.ROW_PITCH, 1184, 48]
+        ph = CreateObject("roSGNode", "Label")
+        ph.translation = [0, m.ROW_PITCH]
+        ph.width = 1184
+        ph.height = m.HEADER_H
+        ph.color = "0x8FA3C8FF"
+        ph.font = "font:MediumBoldSystemFont"
+        ph.text = peekRow.header
+        pg.AppendChild(ph)
+        pcw = m.colWins[m.rowWin + m.ROWS_VIS]
+        plast = pcw + m.COLS - 1
+        if plast > peekRow.items.Count() - 1 then plast = peekRow.items.Count() - 1
+        for c = pcw to plast
+            pitem = peekRow.items[c]
+            pcell = CreateObject("roSGNode", "PosterCell")
+            pcell.translation = [(c - pcw) * m.PITCH_X, m.ROW_PITCH + m.HEADER_H]
+            pg.AppendChild(pcell)
+            pcell.posterUrl = pitem.cover
+            pcell.titleText = pitem.title
+        end for
+        inner.AppendChild(pg)
     end if
     ' H-3: re-append the focus frame AFTER the cells so a
     ' neighbouring cell can never paint over its side strips.
@@ -277,35 +321,39 @@ end sub
 ' lifted - the art itself is never painted over.
 function buildFocusFrame() as object
     g = CreateObject("roSGNode", "Group")
+    ' Sized for the 176x220 tile (build 00025): the frame
+    ' hugs the cell at 186x230, glow 3px outside it, in the
+    ' deep-red accent (lib/Config.brs AccentRed - the old
+    ' the old bright red read orange on the owner's TV).
     glow = [
-        [-3, -3, 232, 2],
-        [-3, 280, 232, 2],
-        [-3, -3, 2, 285],
-        [227, -3, 2, 285]
+        [-3, -3, 192, 2],
+        [-3, 231, 192, 2],
+        [-3, -3, 2, 236],
+        [189, -3, 2, 236]
     ]
     for each e in glow
         r = CreateObject("roSGNode", "Rectangle")
         r.translation = [e[0], e[1]]
         r.width = e[2]
         r.height = e[3]
-        r.color = "0xFF313140"
+        r.color = "0xC1121F40"
         g.AppendChild(r)
     end for
     edges = [
-        [0, 0, 226, 5],
-        [0, 277, 226, 5],
-        [0, 0, 5, 282],
-        [221, 0, 5, 282]
+        [0, 0, 186, 5],
+        [0, 225, 186, 5],
+        [0, 0, 5, 230],
+        [181, 0, 5, 230]
     ]
     for each e in edges
         r = CreateObject("roSGNode", "Rectangle")
         r.translation = [e[0], e[1]]
         r.width = e[2]
         r.height = e[3]
-        r.color = "0xFF3131FF"
+        r.color = AccentRedARGB()
         g.AppendChild(r)
     end for
-    g.scaleRotateCenter = [113, 141]
+    g.scaleRotateCenter = [93, 115]
     g.scale = [1.03, 1.03]
     return g
 end function
@@ -415,6 +463,10 @@ end sub
 ' already moved on.
 
 sub queueHero()
+    ' Any focus move ends a trailer preview instantly
+    ' (build 00025): the hero belongs to the title under
+    ' focus, never to the one just left.
+    stopTrailer()
     if m.rowsData.Count() = 0 then return
     m.heroItem = m.rowsData[m.focusRow].items[m.focusCol]
     m.heroTimer.control = "stop"
@@ -425,6 +477,7 @@ sub onHeroSettle()
     if m.heroItem = invalid then return
     paintHero(m.heroItem)
     runHeroDetail(m.heroItem.videoId)
+    noteHeroSettled(m.heroItem)
 end sub
 
 sub paintHero(item as object)
@@ -616,6 +669,144 @@ sub finalizeHeroFade()
     m.heroFrontIsA = not m.heroFrontIsA
 end sub
 
+' --- trailer previews (build 00025) -----------------------------------------
+' After 5 seconds of SETTLED hover on a title, the hero
+' text fades out and the title's trailer plays in the
+' hero rectangle, muted. The source is the service's own
+' trailer_url from the MOVIE links payload (see
+' Parser.ExtractTrailerUrl and BUILD_00025_NOTES.md for
+' the source research: TMDB's /videos are YouTube keys
+' with no lawful Roku-playable stream, so they were
+' rejected). Lifecycle is strict: the preview stops and
+' the text snaps back on ANY key press, any focus move,
+' the screen being hidden, or the trailer ending -
+' and the node is never focused, so it can never eat a
+' key or make a sound (mute is set before play).
+
+sub noteHeroSettled(item as object)
+    ' The hover clock starts at the settle; the trailer
+    ' URL is resolved now (cache or one links fetch) so
+    ' the due tick never waits on the network.
+    m.heroSettledMs = m.heroClock.TotalMilliseconds()
+    m.trailerForId = item.videoId
+    if not TrailerPreviewsEnabled() then
+        m.trailerState = "idle"
+        return
+    end if
+    if item.isLive or item.isSeries then
+        ' Honest scope: trailer_url rides the MOVIE links
+        ' reply. Series links are per-episode and the wall
+        ' holds no episode context; live rows are channels.
+        ' Neither arms a preview.
+        m.trailerState = "idle"
+        return
+    end if
+    key = item.videoId.ToStr()
+    if m.trailerCache.DoesExist(key) then
+        if m.trailerCache[key] <> "" then
+            m.trailerState = "armed"
+        else
+            m.trailerState = "idle"
+        end if
+        return
+    end if
+    m.trailerState = "fetching"
+    runTrailerFetch(item.videoId)
+end sub
+
+sub runTrailerFetch(id as integer)
+    m.trailerFetchId = id
+    req = ApiMovieLinks(id, m.token)
+    task = CreateObject("roSGNode", "ApiTask")
+    task.url = req.url
+    task.method = req.method
+    task.body = req.body
+    if req.DoesExist("userAgent") then task.userAgent = req.userAgent
+    if req.DoesExist("headers") and type(req.headers) = "roAssociativeArray" then task.headerJson = FormatJson(req.headers)
+    task.ObserveField("status", "onTrailerLinksResult")
+    if m.trailerTask <> invalid then m.top.RemoveChild(m.trailerTask)
+    m.top.AppendChild(task)
+    task.control = "RUN"
+    m.trailerTask = task
+end sub
+
+sub onTrailerLinksResult()
+    task = m.trailerTask
+    if task = invalid or task.status = "running" then return
+    m.trailerTask = invalid
+    m.top.RemoveChild(task)
+    url = ""
+    if task.status = "done" then
+        data = ParseJsonBody(task.responseBody)
+        if data <> invalid and EnvelopeError(data) = "" then
+            url = ExtractTrailerUrl(UnwrapRecord(data))
+        end if
+    end if
+    ' Cache the verdict either way: a title with no
+    ' trailer (or a failed fetch) is not re-asked on
+    ' every hover.
+    m.trailerCache[m.trailerFetchId.ToStr()] = url
+    if m.trailerForId = m.trailerFetchId and m.trailerState = "fetching" then
+        if url <> "" then
+            m.trailerState = "armed"
+        else
+            m.trailerState = "idle"
+        end if
+    end if
+end sub
+
+sub onTrailerTick()
+    if m.trailerState <> "armed" then return
+    if not TrailerPreviewsEnabled() then return
+    ' Never start under the drawer or a dialog: those own
+    ' the focus while they are up.
+    if not m.top.HasFocus() then return
+    if m.heroItem = invalid or m.heroItem.videoId <> m.trailerForId then return
+    if TrailerDue(m.heroSettledMs, m.heroClock.TotalMilliseconds()) then startTrailer()
+end sub
+
+sub startTrailer()
+    url = ""
+    key = m.trailerForId.ToStr()
+    if m.trailerCache.DoesExist(key) then url = m.trailerCache[key]
+    if url = "" then
+        m.trailerState = "idle"
+        return
+    end if
+    content = CreateObject("roSGNode", "ContentNode")
+    content.url = url
+    content.StreamFormat = StreamFormat(url)
+    content.title = m.heroItem.title
+    content.HttpHeaders = { "User-Agent": ApiUserAgent() }
+    ' No SubtitleTracks on purpose: the app skips
+    ' subtitles for trailer playback, and a preview is
+    ' ambiance, not the feature.
+    m.trailerVideo.content = content
+    m.trailerVideo.mute = true
+    m.trailerVideo.visible = true
+    m.trailerVideo.control = "play"
+    m.heroTextOut.control = "start"
+    m.trailerState = "playing"
+end sub
+
+sub stopTrailer()
+    if m.trailerState = "playing" then
+        m.trailerVideo.control = "stop"
+        m.trailerVideo.visible = false
+        ' The text comes back INSTANTLY (the owner's
+        ' brief): stop any fade still running and snap
+        ' the group back to full opacity.
+        m.heroTextOut.control = "stop"
+        m.heroText.opacity = 1.0
+    end if
+    m.trailerState = "idle"
+end sub
+
+sub onTrailerVideoState()
+    st = m.trailerVideo.state
+    if st = "finished" or st = "error" then stopTrailer()
+end sub
+
 ' --- keys ------------------------------------------------------------------
 ' "options" (*) is deliberately NOT handled here: it bubbles
 ' to the scene, which opens quick search (production build
@@ -640,7 +831,10 @@ sub stopScroll()
 end sub
 
 sub onScrollVisibility()
-    if not m.top.visible then stopScroll()
+    if not m.top.visible then
+        stopScroll()
+        stopTrailer()
+    end if
 end sub
 
 sub onScrollTick()
@@ -670,6 +864,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if ScrollPressEnd(m.scroll, key) then m.scrollTimer.control = "stop"
         return false
     end if
+    ' Any press ends a trailer preview (build 00025): the
+    ' hero text snaps back before the key does its work.
+    stopTrailer()
     if key = "left" or key = "right" or key = "up" or key = "down" then
         if ScrollPressStart(m.scroll, key) = "step" then
             ' A FRESH press (or a direction switch): the only

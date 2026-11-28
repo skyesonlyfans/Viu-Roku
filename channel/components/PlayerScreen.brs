@@ -48,6 +48,12 @@ sub init()
     m.pStatus = m.top.FindNode("playerStatus")
     m.fbTried = false
     m.video.ObserveField("state", "onVideoState")
+    ' Build 00025: sideloaded subtitle tracks only become
+    ' selectable once the OS has fetched and registered
+    ' them, which the node reports through this field -
+    ' the subtitle engine (subEnforce) re-asserts the
+    ' viewer's choice every time the list changes.
+    m.video.ObserveField("availableSubtitleTracks", "onAvailSubTracks")
     m.timer.ObserveField("fire", "onHistoryTick")
     m.token = SessionLoad().token
     m.savedFinal = false
@@ -92,6 +98,15 @@ sub init()
     m.subOptions = []
     m.subSel = 0
     m.subPref = subPrefLoad()
+    ' The subtitle engine's wanted state (build 00025):
+    ' subWantSet = an explicit choice (a hand pick, or a
+    ' stored preference incl. the "off" sentinel) exists to
+    ' enforce; subWantTrack = the TrackName wanted (""
+    ' means captions explicitly Off). With no want, the
+    ' engine touches nothing and the viewer's system
+    ' caption settings rule, per Roku's guidance.
+    m.subWantSet = false
+    m.subWantTrack = ""
     ' Build 00023 state: the scrub glide machine (the same
     ' lib/Scroll.brs press/hold/release machine the poster
     ' walls use), the centre-flash plumbing, the observed
@@ -111,9 +126,17 @@ end sub
 
 ' The persisted subtitle preference: the TrackName of the
 ' track the viewer last picked, in the same device registry
-' the session and lists live in (section "viu"). "" = Off /
-' no preference. Device-local, like everything in the
-' registry.
+' the session and lists live in (section "viu").
+' Device-local, like everything in the registry.
+' Build 00025: the stored value distinguishes three cases
+' the old ""-means-everything scheme could not:
+'   absent/""  - the viewer never chose; system rules.
+'   "off"      - the viewer explicitly chose Off; that
+'                choice is enforced on every title until
+'                she picks a track (a TrackName is a URL,
+'                so the sentinel can never collide).
+'   <TrackName>- enforce that track wherever a title
+'                offers it.
 function subPrefLoad() as string
     sec = CreateObject("roRegistrySection", "viu")
     v = sec.Read("subtitlePref")
@@ -122,10 +145,12 @@ function subPrefLoad() as string
 end function
 
 sub subPrefSave(trackName as string)
+    stored = trackName
+    if stored = "" then stored = "off"
     sec = CreateObject("roRegistrySection", "viu")
-    sec.Write("subtitlePref", trackName)
+    sec.Write("subtitlePref", stored)
     sec.Flush()
-    m.subPref = trackName
+    m.subPref = stored
 end sub
 
 function setParams(params as object) as void
@@ -160,6 +185,8 @@ function setParams(params as object) as void
     ' preference against THIS title's tracks in playCurrent.
     m.subPicked = false
     m.subPrefDone = false
+    m.subWantSet = false
+    m.subWantTrack = ""
     m.panel = PlayerPanelNew()
     ' Episode neighbours become PANEL items (build 00022):
     ' the library reads these flags off the panel state to
@@ -224,6 +251,12 @@ sub playCurrent()
     ' the assignment to convert (the GetLong lesson - return
     ' and field type mismatches are device runtime errors).
     if startAt > 0 then content.PlayStart = CDbl(startAt)
+    ' ClosedCaptions here is only the metadata flag that
+    ' lets the OS show a CC badge for the title - it is NOT
+    ' a render switch (build 00025 research). Rendering is
+    ' governed by the node's globalCaptionMode plus the
+    ' selected subtitleTrack, which is the subtitle
+    ' engine's job (subEnforce below).
     content.ClosedCaptions = true
     if m.subtitles <> invalid and m.subtitles.Count() > 0 then
         ' Roku's SubtitleTracks contract: each entry is
@@ -250,10 +283,11 @@ end sub
 ' Apply the stored subtitle preference to the fresh
 ' content: rebuild the option list from BOTH track sources
 ' - this title's sidecars AND the Video node's embedded
-' tracks - find the preferred one, and select it on the
-' Video node. A preference naming a track this title does
-' not have selects nothing (PlayerSubPrefIndex falls back
-' to Off) - never a random other track.
+' tracks - translate the stored preference into the
+' engine's wanted state, and enforce it. A preference
+' naming a track this title does not have selects nothing
+' (PlayerSubPrefIndex falls back to Off) - never a random
+' other track.
 ' Build 00021 fixes 00020's defect D-1: the 00020 version
 ' built from sidecars only, so a preference naming an
 ' EMBEDDED track resolved to Off at play start. Embedded
@@ -262,18 +296,77 @@ end sub
 ' onVideoState re-calls this until it resolves
 ' (m.subPrefDone) or the viewer picks a track by hand
 ' (m.subPicked) - a manual pick is never overridden.
+' Build 00025: this no longer assigns subtitleTrack
+' directly and calls it done (the 00020-00024 engine did,
+' and the assignment could land before the OS had even
+' fetched the sideloaded track, so it evaporated). It now
+' only sets the WANT; subEnforce does the applying, and
+' keeps re-applying - read-back verified - until the node
+' actually shows the wanted track.
 sub applySubPref()
     nodeTracks = invalid
     t = m.video.availableSubtitleTracks
     if type(t) = "roArray" then nodeTracks = t
     m.subOptions = PlayerBuildSubOptions(m.subtitles, nodeTracks)
-    m.subSel = PlayerSubPrefIndex(m.subOptions, m.subPref)
-    if m.subSel > 0 then
-        m.video.subtitleTrack = GetStrCI(m.subOptions[m.subSel], "trackName")
+    if m.subPref = "off" then
+        ' Explicit Off (build 00025 sentinel): an enforced
+        ' want of "", not merely the absence of a choice.
+        m.subSel = 0
+        m.subWantSet = true
+        m.subWantTrack = ""
+        subEnforce()
         m.subPrefDone = true
-    else if m.subPref = "" then
-        m.subPrefDone = true ' Off: nothing to apply
+    else if m.subPref <> "" then
+        m.subSel = PlayerSubPrefIndex(m.subOptions, m.subPref)
+        if m.subSel > 0 then
+            m.subWantSet = true
+            m.subWantTrack = m.subPref
+            subEnforce()
+            if m.video.subtitleTrack = m.subWantTrack then m.subPrefDone = true
+        end if
+        ' Not resolvable yet (the track list is still
+        ' populating): subPrefDone stays false, so
+        ' onVideoState and onAvailSubTracks keep retrying.
+    else
+        m.subPrefDone = true ' Never chose: system rules.
     end if
+end sub
+
+' The subtitle engine (build 00025): make the Video node
+' match the wanted state, idempotently, and drive the
+' viewer's GLOBAL caption mode alongside the track - the
+' half every build up to 00024 missed. Roku renders a
+' selected track only while captioning is on; the mode is
+' the viewer's system setting by default, so with her
+' system mode Off a "selected" track showed nothing at
+' all. An explicit choice in this channel IS an intent to
+' see (or not see) captions, so the engine sets the mode
+' with the track: a track want turns captioning On, an
+' Off want turns it Off. With NO want (never chose), the
+' engine touches neither field and the system rules.
+sub subEnforce()
+    if m.subWantSet <> true then return
+    cur = ""
+    t = m.video.subtitleTrack
+    if IsStrVal(t) then cur = t
+    if m.subWantTrack <> "" then
+        trackName = m.subWantTrack
+        if cur <> trackName then m.video.subtitleTrack = trackName
+        if m.video.globalCaptionMode <> "On" then m.video.globalCaptionMode = "On"
+    else
+        if cur <> "" then m.video.subtitleTrack = ""
+        if m.video.globalCaptionMode <> "Off" then m.video.globalCaptionMode = "Off"
+    end if
+end sub
+
+' Sideloaded tracks arrive asynchronously: the OS fetches
+' each SRT from its URL and only then lists it in
+' availableSubtitleTracks. That arrival is the moment an
+' earlier selection can finally take - re-assert the want
+' (and let the deferred preference resolve) here.
+sub onAvailSubTracks()
+    subEnforce()
+    if m.subPrefDone <> true and m.subPicked <> true then applySubPref()
 end sub
 
 sub onFocusChanged()
@@ -348,11 +441,19 @@ sub onVideoState()
     if state = "error" or state = "finished" then
         hidePanel()
     else
+        wasSubs = (m.panel.mode = "subs")
         rec = PlayerPanelReconcile(m.panel, state, m.panelClock.TotalMilliseconds())
         if rec = "show" then
             m.panelGroup.visible = true
             paintPanel()
         else if rec = "hide" then
+            ' If the subtitle menu was open, its list may
+            ' hold focus: release it BEFORE hiding its
+            ' container (build 00025 focus rule - see
+            ' closeSubMenu for the hardware failure). The
+            ' mode is read BEFORE the reconcile because the
+            ' reconcile itself resets it to "bar".
+            if wasSubs then releaseSubFocus()
             m.panelGroup.visible = false
             m.subPanel.visible = false
         else if m.panel.visible then
@@ -633,6 +734,8 @@ sub onJumpLinksResult()
     ' purposes: the stored preference re-applies (D-1 path).
     m.subPicked = false
     m.subPrefDone = false
+    m.subWantSet = false
+    m.subWantTrack = ""
     playCurrent()
     m.timer.control = "start"
 end sub
@@ -830,7 +933,7 @@ sub paintPanel()
         m.liveBadgeTxt.width = badgeW
         m.liveBadge.visible = true
         m.liveBadgeTxt.visible = true
-        m.liveBadge.color = "0xFF3131FF"
+        m.liveBadge.color = AccentRedARGB()
         if badgeTxt <> "LIVE" then m.liveBadge.color = "0x5F7194FF"
         m.panelTitle.translation = [72 + badgeW + 14, 444]
     else
@@ -893,7 +996,20 @@ sub paintPanel()
         if fillFrac > 1 then fillFrac = 1
         fillW = Int(1136 * fillFrac)
         m.progFill.width = fillW
-        m.progThumb.translation = [72 + fillW - 8, 555]
+        ' The thumb is a baked ROUND knob since build
+        ' 00025 (it was a 16x20 white rectangle - the
+        ' "small white square block" in the owner's
+        ' photo). It centres on the fill edge and grows
+        ' while a scrub is in flight.
+        if scrubbing then
+            m.progThumb.width = 32
+            m.progThumb.height = 32
+            m.progThumb.translation = [72 + fillW - 16, 544]
+        else
+            m.progThumb.width = 26
+            m.progThumb.height = 26
+            m.progThumb.translation = [72 + fillW - 13, 547]
+        end if
         m.panelTime.text = leftTxt
         m.panelTimeR.text = rightTxt
         ' Buffered layer: painted only when the node
@@ -953,16 +1069,21 @@ sub paintPanel()
             m.ctrlTxt[i].translation = [x, 682]
             m.ctrlGlyph[i].uri = PlayerGlyphFor(id, m.video.state)
             m.ctrlTxt[i].text = PlayerPanelLabel(id, m.video.state)
+            ' Button backgrounds are baked liquid-glass
+            ' assets since build 00025 (rounded, milky
+            ' rim, soft shadow - assets-src/bake_glass.py);
+            ' the state is a texture swap now, not a flat
+            ' colour. Focused = deep-red glass (#C1121F).
             if not enabled then
-                m.ctrlBg[i].color = "0x141D33FF"
+                m.ctrlBg[i].uri = "pkg:/images/glass_btn_disabled.png"
                 m.ctrlGlyph[i].blendColor = "0x55617DFF"
                 m.ctrlTxt[i].color = "#55617D"
             else if focused then
-                m.ctrlBg[i].color = "0xFF3131FF"
+                m.ctrlBg[i].uri = "pkg:/images/glass_btn_focus.png"
                 m.ctrlGlyph[i].blendColor = "0xFFFFFFFF"
                 m.ctrlTxt[i].color = "#FFFFFF"
             else
-                m.ctrlBg[i].color = "0x1C2947FF"
+                m.ctrlBg[i].uri = "pkg:/images/glass_btn.png"
                 m.ctrlGlyph[i].blendColor = "0xC9D4E8FF"
                 m.ctrlTxt[i].color = "#FFFFFF"
             end if
@@ -1091,6 +1212,22 @@ sub stopScrubGlide()
 end sub
 
 sub onPanelTick()
+    ' Focus watchdog (build 00025): the second half of the
+    ' subtitle menu-break fix. If focus is ever stranded -
+    ' neither this screen nor (while the menu is open) the
+    ' subtitle list holds it, and no scene dialog is up -
+    ' take it back. Without this, one lost hand-off
+    ' silenced the panel for the whole session (the
+    ' owner's report); with it, the worst case self-heals
+    ' within a tick. Runs whether or not the panel is up:
+    ' a hidden panel with stranded focus is exactly the
+    ' broken state. Guards: only while this screen is the
+    ' visible top of the stack with playable content, and
+    ' never against a dialog (the dialog owns focus then).
+    if m.hasPlayable = true and m.top.visible and m.panel <> invalid and m.panel.mode <> "subs" and not m.top.HasFocus() then
+        scene = m.top.getScene()
+        if scene <> invalid and scene.dialog = invalid then m.top.SetFocus(true)
+    end if
     if m.panel = invalid or not m.panel.visible then return
     ' Build 00021: the 20-second idle drop applies to the
     ' subtitle menu too (the owner's spec - the 00020
@@ -1099,14 +1236,15 @@ sub onPanelTick()
     ' tick: a hidden-but-focused list could otherwise
     ' still fire a selection on a stray OK. (Build 00023:
     ' the return target is the screen, never the Video
-    ' node - see the focus fix in the header.) A drop
-    ' mid-scrub cancels the scrub (hidePanel via
-    ' PlayerPanelHide): the target is simply never
-    ' committed.
+    ' node - see the focus fix in the header. Build 00025:
+    ' the release now happens BEFORE the hide, per the
+    ' focus rule in releaseSubFocus.) A drop mid-scrub
+    ' cancels the scrub (hidePanel via PlayerPanelHide):
+    ' the target is simply never committed.
     if PlayerPanelExpired(m.panel, m.panelClock.TotalMilliseconds()) then
         wasSubs = (m.panel.mode = "subs")
+        if wasSubs then releaseSubFocus()
         hidePanel()
-        if wasSubs then m.top.SetFocus(true)
         return
     end if
     if m.panel.mode = "subs" then return
@@ -1208,20 +1346,41 @@ sub applySubtitle(idx as integer)
     ' override it (build 00021, Eden defect 1).
     m.subPicked = true
     trackName = GetStrCI(m.subOptions[idx], "trackName")
-    ' subtitleTrack selects the rendered track on the Video
-    ' node; "" is Off. The choice persists (registry) and is
-    ' re-applied by applySubPref on the next play.
-    m.video.subtitleTrack = trackName
+    ' Build 00025: a pick becomes the engine's WANT (the
+    ' track, or "" for Off) and is enforced - track plus
+    ' global caption mode, read-back verified, re-asserted
+    ' as the node's track list settles (subEnforce). The
+    ' choice persists (registry; Off persists as the "off"
+    ' sentinel) and is re-applied by applySubPref on the
+    ' next play.
+    m.subWantSet = true
+    m.subWantTrack = trackName
     subPrefSave(trackName)
+    subEnforce()
+end sub
+
+' Build 00025 focus rule: focus leaves the subtitle list
+' BEFORE anything hides the list's container. The old
+' order - hide the panel, then SetFocus - ran inside the
+' list's own itemSelected event; on hardware the return
+' could fail to take against the just-hidden focused
+' node, stranding focus on an invisible list. From there
+' no key ever reached this screen's onKeyEvent again:
+' playback (which needs no focus) continued, but the
+' control panel could never be raised for the rest of
+' the session - the owner's "choosing subtitles breaks
+' the menu" report. Releasing first makes the hand-off
+' unconditional.
+sub releaseSubFocus()
+    if m.subList.HasFocus() then m.subList.SetFocus(false)
+    m.top.SetFocus(true)
 end sub
 
 sub closeSubMenu()
+    releaseSubFocus()
     m.subPanel.visible = false
     m.panel.mode = "bar"
     PlayerPanelShow(m.panel, m.panelClock.TotalMilliseconds())
-    ' Focus returns to the SCREEN (build 00023) - the
-    ' subtitle list was the only child ever holding it.
-    m.top.SetFocus(true)
     paintPanel()
 end sub
 

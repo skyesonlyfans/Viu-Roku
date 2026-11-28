@@ -33,13 +33,13 @@ sub init()
     m.status = m.top.FindNode("gridStatus")
     m.gridGroup = m.top.FindNode("gridGroup")
     m.mode = ""
-    ' Manual grid state. Polish build 00018: the same
-    ' spacing rhythm as Home (228px horizontal pitch, 12px
-    ' gutters) so every wall breathes alike.
-    m.COLS = 5
-    m.PAGE = 10
-    m.PITCH_X = 228
-    m.PITCH_Y = 290
+    ' Manual grid state. The same spacing rhythm as Home
+    ' (build 00025 sizes: 188px horizontal pitch, 12px
+    ' gutters, 176x220 tiles) so every wall breathes alike.
+    m.COLS = 6
+    m.PAGE = 12
+    m.PITCH_X = 188
+    m.PITCH_Y = 238
     m.items = []
     m.focusIdx = 0
     m.pageStart = 0
@@ -200,35 +200,37 @@ end function
 ' the polish-00018 glow/scale finish (identical here).
 function buildFocusFrame() as object
     g = CreateObject("roSGNode", "Group")
+    ' Identical geometry to HomeScreen's frame (176x220
+    ' tile, 186x230 frame, deep-red accent - build 00025).
     glow = [
-        [-3, -3, 232, 2],
-        [-3, 280, 232, 2],
-        [-3, -3, 2, 285],
-        [227, -3, 2, 285]
+        [-3, -3, 192, 2],
+        [-3, 231, 192, 2],
+        [-3, -3, 2, 236],
+        [189, -3, 2, 236]
     ]
     for each e in glow
         r = CreateObject("roSGNode", "Rectangle")
         r.translation = [e[0], e[1]]
         r.width = e[2]
         r.height = e[3]
-        r.color = "0xFF313140"
+        r.color = "0xC1121F40"
         g.AppendChild(r)
     end for
     edges = [
-        [0, 0, 226, 5],
-        [0, 277, 226, 5],
-        [0, 0, 5, 282],
-        [221, 0, 5, 282]
+        [0, 0, 186, 5],
+        [0, 225, 186, 5],
+        [0, 0, 5, 230],
+        [181, 0, 5, 230]
     ]
     for each e in edges
         r = CreateObject("roSGNode", "Rectangle")
         r.translation = [e[0], e[1]]
         r.width = e[2]
         r.height = e[3]
-        r.color = "0xFF3131FF"
+        r.color = AccentRedARGB()
         g.AppendChild(r)
     end for
-    g.scaleRotateCenter = [113, 141]
+    g.scaleRotateCenter = [93, 115]
     g.scale = [1.03, 1.03]
     return g
 end function

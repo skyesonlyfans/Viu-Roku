@@ -34,7 +34,7 @@ sub onProgress()
         m.progFill.visible = false
         return
     end if
-    w = Int(204 * f)
+    w = Int(166 * f)
     if w < 2 then w = 2
     m.progFill.width = w
     m.progTrack.visible = true

@@ -621,6 +621,43 @@ end function
 
 ' Subtitle sidecars from a VideoLinks AA, shaped for the Video
 ' node's content: [{url, language, description}].
+function Iso6391ToRoku(code as string) as string
+    ' Build 00025 subtitle fix, part 1. The service reports
+    ' subtitle languages as ISO 639-1 TWO-letter codes
+    ' (iso_lang: "en", "es"). Roku's SubtitleTracks contract
+    ' requires the ISO 639-2/B THREE-letter code ("eng") -
+    ' the OS matches the caption track to the audio/system
+    ' language by that code, and a two-letter value simply
+    ' never matches, so the track can sit in the picker,
+    ' be "selected", and still never render (the owner's
+    ' 00024 report: subtitles chosen, nothing on screen).
+    ' Map the common 639-1 codes to their 639-2/B forms;
+    ' a value that already has three letters passes through
+    ' lowercased, and an unknown short code passes through
+    ' unchanged (honest: the OS ignores what it cannot
+    ' match, and the picker still labels it by Description).
+    c = LCase(code.Trim())
+    if Len(c) = 3 then return c
+    ' (The table is NOT named m: m is the component global
+    ' in BrightScript, and a local named m silently breaks
+    ' the lookups - the host suite caught exactly that.)
+    langMap = {
+        "en": "eng", "es": "spa", "fr": "fre", "de": "ger",
+        "it": "ita", "pt": "por", "ru": "rus", "ja": "jpn",
+        "ko": "kor", "zh": "chi", "ar": "ara", "hi": "hin",
+        "nl": "dut", "sv": "swe", "no": "nor", "da": "dan",
+        "fi": "fin", "pl": "pol", "tr": "tur", "th": "tha",
+        "id": "ind", "ms": "may", "vi": "vie", "uk": "ukr",
+        "cs": "cze", "el": "gre", "he": "heb", "fa": "per",
+        "ur": "urd", "bn": "ben", "ta": "tam", "te": "tel",
+        "tl": "tgl", "fil": "tgl", "ro": "rum", "hu": "hun",
+        "bg": "bul", "hr": "hrv", "sr": "srp", "sk": "slo",
+        "sl": "slv", "et": "est", "lv": "lav", "lt": "lit"
+    }
+    if langMap.DoesExist(c) then return langMap[c]
+    return c
+end function
+
 function ExtractSubtitles(links as object) as object
     out = []
     if type(links) <> "roAssociativeArray" then return out
@@ -632,15 +669,43 @@ function ExtractSubtitles(links as object) as object
             ' Emitted in Roku's SubtitleTracks shape directly:
             ' {Language, Description, TrackName}, TrackName being
             ' the caption file URL - PlayerScreen assigns these
-            ' to content.SubtitleTracks unchanged.
+            ' to content.SubtitleTracks unchanged. Language goes
+            ' through Iso6391ToRoku (build 00025): the service's
+            ' two-letter iso_lang violated Roku's three-letter
+            ' contract and the tracks never rendered.
             out.Push({
                 "TrackName": u,
-                "Language": GetStrCI(s, "iso_lang"),
+                "Language": Iso6391ToRoku(GetStrCI(s, "iso_lang")),
                 "Description": GetStrCI(s, "display_language")
             })
         end if
     end for
     return out
+end function
+
+function ExtractTrailerUrl(links as object) as string
+    ' Build 00025 hero trailer previews. The service's links
+    ' payload carries a first-class trailer_url field next to
+    ' the quality links (API_SPEC.md; the app registers it as
+    ' a playable source of its own - "trailer" in its source
+    ' precedence, never mixed into the feature chain). It is
+    ' a direct file on the service CDN, so the hero preview
+    ' needs no third-party resolver. Returns "" when the
+    ' title has no trailer or the value is not stream-shaped
+    ' (the caller then simply never arms a preview).
+    if type(links) <> "roAssociativeArray" then return ""
+    u = GetStrCI(links, "trailer_url")
+    if u <> "" and LooksLikeStreamUrl(u) then return u
+    return ""
+end function
+
+function TrailerDue(settleMs as integer, nowMs as integer) as boolean
+    ' Pure hover-timing rule for the hero trailer preview:
+    ' the preview may start once the focus has been settled
+    ' on one title for a full 5 seconds. Kept pure so the
+    ' host suite can pin the boundary exactly.
+    if settleMs <= 0 then return false
+    return (nowMs - settleMs) >= 5000
 end function
 
 ' History time units (VERIFIED, apk/APP_INVENTORY.md): the

@@ -11,7 +11,7 @@
   <children>
     <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
     <Label id="logo" text="VIU" translation="[540,90]" width="200" height="70"
-           horizAlign="center" color="#FF3131"
+           horizAlign="center" color="#C1121F"
            font="font:LargeBoldSystemFont" />
     <Label id="tagline" text="Sign in to watch movies, series and live TV"
            translation="[340,165]" width="600" height="30" horizAlign="center"

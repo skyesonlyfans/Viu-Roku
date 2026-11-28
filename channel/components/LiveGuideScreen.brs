@@ -393,7 +393,7 @@ sub paintHeader()
     catBg = "0x1C2947FF"
     searchBg = "0x1C2947FF"
     if m.focusZone = "header" then
-        if m.hdrIdx = 0 then catBg = "0xFF3131FF" else searchBg = "0xFF3131FF"
+        if m.hdrIdx = 0 then catBg = AccentRedARGB() else searchBg = AccentRedARGB()
     end if
     m.hdrCatBg.color = catBg
     m.hdrSearchBg.color = searchBg
@@ -502,7 +502,7 @@ sub renderGuide()
     nl = CreateObject("roSGNode", "Rectangle")
     nl.width = 3
     nl.height = (m.ROW_Y + m.ROWS_VIS * m.ROW_PITCH - 2) - 196
-    nl.color = "0xFF3131FF"
+    nl.color = AccentRedARGB()
     inner.AppendChild(nl)
     m.nowLine = nl
     positionNowLine()
@@ -565,7 +565,7 @@ function buildCellFrame(rect as object) as object
         r.translation = [e[0], e[1]]
         r.width = e[2]
         r.height = e[3]
-        r.color = "0xFF313140"
+        r.color = "0xC1121F40"
         g.AppendChild(r)
     end for
     edges = [
@@ -579,7 +579,7 @@ function buildCellFrame(rect as object) as object
         r.translation = [e[0], e[1]]
         r.width = e[2]
         r.height = e[3]
-        r.color = "0xFF3131FF"
+        r.color = AccentRedARGB()
         g.AppendChild(r)
     end for
     g.translation = [rect.x, rect.y]

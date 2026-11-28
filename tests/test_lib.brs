@@ -102,7 +102,7 @@ sub Main()
     subs = ExtractSubtitles(links4)
     AssertEq(subs.Count(), 1, "ExtractSubtitles reads the subtitles array")
     AssertEq(subs[0].TrackName, "http://x/en.vtt", "ExtractSubtitles maps URL to TrackName (Roku SubtitleTracks key)")
-    AssertEq(subs[0].Language, "en", "ExtractSubtitles maps iso_lang to Language")
+    AssertEq(subs[0].Language, "eng", "ExtractSubtitles maps iso_lang to Language AS A ROKU CODE (build 00025: 639-1 en -> 639-2/B eng; the raw two-letter value never rendered)")
     AssertEq(subs[0].Description, "English", "ExtractSubtitles maps display_language to Description")
     AssertEq(PickStreamUrl(links4), "", "subtitle URLs are not stream candidates")
 
@@ -315,10 +315,34 @@ sub Main()
     fSubs = ExtractSubtitles(fLinks)
     AssertEq(fSubs.Count(), 2, "fixture links: two subtitle tracks")
     AssertEq(fSubs[0].TrackName, "https://cdn.example.test/dune2/subs/en.srt", "fixture subs: TrackName from the capitalised URL key")
-    AssertEq(fSubs[0].Language, "en", "fixture subs: Language from iso_lang")
+    AssertEq(fSubs[0].Language, "eng", "fixture subs: Language is the Roku 639-2/B code for iso_lang en (build 00025)")
     AssertEq(fSubs[0].Description, "English", "fixture subs: Description from display_language")
     AssertEq(fSubs[1].TrackName, "https://cdn.example.test/dune2/subs/es.srt", "fixture subs: second track URL")
-    AssertEq(fSubs[1].Language, "es", "fixture subs: second track language")
+    AssertEq(fSubs[1].Language, "spa", "fixture subs: second track language mapped es -> spa (build 00025)")
+
+    ' --- Subtitle language mapping + trailer extraction
+    ' (build 00025) ---
+    ' Roku's SubtitleTracks Language must be the ISO
+    ' 639-2/B three-letter code; the service sends 639-1.
+    AssertEq(Iso6391ToRoku("en"), "eng", "langmap: en -> eng")
+    AssertEq(Iso6391ToRoku("es"), "spa", "langmap: es -> spa")
+    AssertEq(Iso6391ToRoku("fr"), "fre", "langmap: fr -> fre (639-2/B bibliographic form)")
+    AssertEq(Iso6391ToRoku("de"), "ger", "langmap: de -> ger (639-2/B bibliographic form)")
+    AssertEq(Iso6391ToRoku("zh"), "chi", "langmap: zh -> chi (639-2/B bibliographic form)")
+    AssertEq(Iso6391ToRoku("EN"), "eng", "langmap: case-insensitive")
+    AssertEq(Iso6391ToRoku("eng"), "eng", "langmap: a three-letter code passes through")
+    AssertEq(Iso6391ToRoku("xx"), "xx", "langmap: an unknown code passes through unchanged (the OS ignores what it cannot match)")
+    AssertEq(Iso6391ToRoku(""), "", "langmap: empty stays empty")
+    ' The trailer source: the links payload's own
+    ' trailer_url field (fixture carries one).
+    AssertEq(ExtractTrailerUrl(fLinks), "https://cdn.example.test/dune2/trailer.mp4", "trailer: ExtractTrailerUrl reads trailer_url from the links payload")
+    AssertEq(ExtractTrailerUrl(eLinks), "", "trailer: no trailer_url -> no preview")
+    AssertEq(ExtractTrailerUrl(ParseJsonBody("{""trailer_url"":""notaurl""}")), "", "trailer: a non-stream trailer_url is rejected")
+    AssertEq(ExtractTrailerUrl(invalid), "", "trailer: invalid links -> no preview")
+    ' The 5-second hover rule, pinned at the boundary.
+    AssertEq(TrailerDue(1000, 5999), false, "trailer: 4.999s of hover is not due")
+    AssertEq(TrailerDue(1000, 6000), true, "trailer: exactly 5s of hover is due")
+    AssertEq(TrailerDue(0, 999999), false, "trailer: no settle timestamp -> never due")
 
     ' Links, empty qualities: the chain is EMPTY, full stop. The
     ' detail record's uhd/hd/sd are "1"/"0" availability flags,
@@ -913,6 +937,39 @@ sub Main()
     AssertEq(PlayerKey(pkG, "fastforward", false, false, 2000), "seekfwd", "playerkey: FF seeks with the panel open (panel stays)")
     AssertEq(PlayerKey(pkG, "rewind", false, false, 2000), "seekback", "playerkey: RW seeks with the panel open")
     AssertEq(GetBoolCI(pkG, "visible"), true, "playerkey: the panel survives an FF/RW seek")
+
+    ' --- Build 00025 regression replay: the owner's exact
+    ' sequence from her 00024 report ("choosing subtitles
+    ' breaks the player menu - it never appears again").
+    ' Open panel -> CC -> pick a track -> menu closes ->
+    ' resume -> pause again -> THE PANEL MUST APPEAR.
+    ' The state machine passes this replay cleanly, which
+    ' is what exonerated it during the 00025 investigation:
+    ' the fault was the SCREEN's focus hand-off (the
+    ' subtitle list's container was hidden before focus
+    ' was released - fixed in PlayerScreen.closeSubMenu,
+    ' pinned structurally in run_tests.sh build25). This
+    ' replay pins the machine half so it can never
+    ' regress silently either.
+    pkR = PlayerPanelNew()
+    AssertEq(PlayerKey(pkR, "OK", false, true, 1000), "pauseshow", "replay25: OK pauses and raises the panel")
+    PlayerPanelFocusId(pkR, false, "subs")
+    AssertEq(PlayerKey(pkR, "OK", false, false, 2000), "opensubs", "replay25: OK on Subtitles opens the menu")
+    AssertEq(PlayerKey(pkR, "OK", false, false, 3000), "subselect", "replay25: OK in the menu picks the track")
+    ' The screen's closeSubMenu now returns the machine
+    ' to bar mode with the panel up (the list hands focus
+    ' back to the screen first) - model exactly that:
+    pkR["mode"] = "bar"
+    PlayerPanelShow(pkR, 3000)
+    AssertEq(GetBoolCI(pkR, "visible"), true, "replay25: the panel is still up after the pick")
+    PlayerPanelFocusId(pkR, false, "playpause")
+    AssertEq(PlayerKey(pkR, "OK", false, false, 4000), "resumehide", "replay25: OK on Play resumes and drops the panel")
+    AssertEq(PlayerKey(pkR, "OK", false, true, 5000), "pauseshow", "replay25: pausing again raises the panel")
+    AssertEq(GetBoolCI(pkR, "visible"), true, "replay25: THE PANEL APPEARS after a subtitle pick (the 00025 regression)")
+    PlayerPanelFocusId(pkR, false, "subs")
+    AssertEq(PlayerKey(pkR, "OK", false, false, 6000), "opensubs", "replay25: the menu reopens after a pick")
+    AssertEq(PlayerKey(pkR, "back", false, false, 7000), "closemenu", "replay25: Back returns to the panel")
+    AssertEq(GetBoolCI(pkR, "visible"), true, "replay25: the panel survives the full menu round trip")
 
     ' --- Panel visibility reconciles with the OBSERVED
     ' video state (build 00022, PlayerPanelReconcile) ---

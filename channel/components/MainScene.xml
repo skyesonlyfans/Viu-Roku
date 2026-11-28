@@ -36,7 +36,7 @@
       <Rectangle width="44" height="720" color="0x0B1020D9" />
       <Poster translation="[8,128]" width="28" height="28" uri="pkg:/images/rail_home.png" />
       <Poster translation="[8,186]" width="28" height="28" uri="pkg:/images/rail_search.png" />
-      <Label translation="[27,182]" width="16" height="16" color="#FF3131"
+      <Label translation="[27,182]" width="16" height="16" color="#C1121F"
              font="font:SmallBoldSystemFont" text="*" />
       <Poster translation="[8,244]" width="28" height="28" uri="pkg:/images/rail_lists.png" />
       <Poster translation="[8,302]" width="28" height="28" uri="pkg:/images/rail_live.png" />
@@ -53,41 +53,41 @@
     <Group id="sideMenu" visible="false">
       <Rectangle id="menuPanel" width="320" height="720" color="0x0B1020F2" />
       <Label id="menuLogo" translation="[32,30]" width="240" height="48"
-             color="#FF3131" font="font:LargeBoldSystemFont" text="VIU" />
+             color="#C1121F" font="font:LargeBoldSystemFont" text="VIU" />
       <Group id="menuRow0" translation="[0,116]">
         <Rectangle id="menuHi0" width="320" height="52" color="0x232F4FFF" visible="false" />
-        <Rectangle id="menuBar0" width="4" height="52" color="0xFF3131FF" visible="false" />
+        <Rectangle id="menuBar0" width="4" height="52" color="0xC1121FFF" visible="false" />
         <Label translation="[28,8]" width="256" height="36" color="#FFFFFF"
                font="font:MediumBoldSystemFont" text="Home" />
       </Group>
       <Group id="menuRow1" translation="[0,174]">
         <Rectangle id="menuHi1" width="320" height="52" color="0x232F4FFF" visible="false" />
-        <Rectangle id="menuBar1" width="4" height="52" color="0xFF3131FF" visible="false" />
+        <Rectangle id="menuBar1" width="4" height="52" color="0xC1121FFF" visible="false" />
         <Label translation="[28,8]" width="256" height="36" color="#FFFFFF"
                font="font:MediumBoldSystemFont" text="Search" />
       </Group>
       <Group id="menuRow2" translation="[0,232]">
         <Rectangle id="menuHi2" width="320" height="52" color="0x232F4FFF" visible="false" />
-        <Rectangle id="menuBar2" width="4" height="52" color="0xFF3131FF" visible="false" />
+        <Rectangle id="menuBar2" width="4" height="52" color="0xC1121FFF" visible="false" />
         <Label translation="[28,8]" width="256" height="36" color="#FFFFFF"
                font="font:MediumBoldSystemFont" text="My Lists" />
       </Group>
       <Group id="menuRow3" translation="[0,290]">
         <Rectangle id="menuHi3" width="320" height="52" color="0x232F4FFF" visible="false" />
-        <Rectangle id="menuBar3" width="4" height="52" color="0xFF3131FF" visible="false" />
+        <Rectangle id="menuBar3" width="4" height="52" color="0xC1121FFF" visible="false" />
         <Label translation="[28,8]" width="256" height="36" color="#FFFFFF"
                font="font:MediumBoldSystemFont" text="Live TV" />
       </Group>
       <Group id="menuRow4" translation="[0,348]">
         <Rectangle id="menuHi4" width="320" height="52" color="0x232F4FFF" visible="false" />
-        <Rectangle id="menuBar4" width="4" height="52" color="0xFF3131FF" visible="false" />
+        <Rectangle id="menuBar4" width="4" height="52" color="0xC1121FFF" visible="false" />
         <Label translation="[28,8]" width="256" height="36" color="#FFFFFF"
                font="font:MediumBoldSystemFont" text="Account" />
       </Group>
       <Rectangle translation="[28,540]" width="264" height="1" color="0x33415EFF" />
       <Group id="menuRow5" translation="[0,556]">
         <Rectangle id="menuHi5" width="320" height="52" color="0x232F4FFF" visible="false" />
-        <Rectangle id="menuBar5" width="4" height="52" color="0xFF3131FF" visible="false" />
+        <Rectangle id="menuBar5" width="4" height="52" color="0xC1121FFF" visible="false" />
         <Label translation="[28,8]" width="256" height="36" color="#FFFFFF"
                font="font:MediumBoldSystemFont" text="Tips and Help" />
       </Group>
