@@ -21,7 +21,27 @@
          chunky vertical banding across the backdrop. A
          256-step smoothstep ramp cannot band. -->
     <Poster id="heroBackdrop" width="1280" height="296" loadDisplayMode="scaleToZoom" />
+    <!-- Crossfade partner (build 00024): the incoming
+         backdrop loads HERE, invisible, and only when it
+         reports ready do the fade animations swap the two
+         posters - no hard cut, and never a fade into a
+         still-loading (blank) image. The gradient rides
+         above both. -->
+    <Poster id="heroBackdropB" width="1280" height="296" loadDisplayMode="scaleToZoom"
+            opacity="0.0" visible="false" />
     <Poster id="heroGradient" width="1280" height="296" uri="pkg:/images/grad_hero.png" />
+    <Animation id="heroFadeA" duration="0.25" repeat="false" easeFunction="inOutQuad">
+      <FloatFieldInterpolator fieldToInterp="heroBackdrop.opacity"
+                              key="[0.0, 1.0]" keyValue="[1.0, 0.0]" />
+      <FloatFieldInterpolator fieldToInterp="heroBackdropB.opacity"
+                              key="[0.0, 1.0]" keyValue="[0.0, 1.0]" />
+    </Animation>
+    <Animation id="heroFadeB" duration="0.25" repeat="false" easeFunction="inOutQuad">
+      <FloatFieldInterpolator fieldToInterp="heroBackdropB.opacity"
+                              key="[0.0, 1.0]" keyValue="[1.0, 0.0]" />
+      <FloatFieldInterpolator fieldToInterp="heroBackdrop.opacity"
+                              key="[0.0, 1.0]" keyValue="[0.0, 1.0]" />
+    </Animation>
     <Label id="logo" text="VIU" translation="[48,24]" width="120" height="40"
            color="#FF3131" font="font:MediumBoldSystemFont" />
     <Label id="searchHint" text="* Search" translation="[1052,24]" width="180" height="24"

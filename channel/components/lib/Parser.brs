@@ -409,8 +409,49 @@ function VideoToAA(v as object) as object
         "videoId": VideoId(v),
         "isSeries": IsSeriesVideo(v),
         "isLive": IsLiveVideo(v),
-        "liveUrl": GetStr(v, "live_url")
+        "liveUrl": GetStr(v, "live_url"),
+        ' Resume data (build 00024): history / continue-
+        ' watching records carry the viewer's place in
+        ' MILLISECONDS (see the units note at MsToSeconds).
+        ' The poster walls turn it into a Netflix-style
+        ' progress bar via ResumeFraction; catalog rows
+        ' simply read 0 and show no bar.
+        "resumePos": ResumePosMs(v),
+        "resumeDur": ResumeDurMs(v)
     }
+end function
+
+' The viewer's position inside a history record, in ms.
+' Key spellings follow the verified wire shapes (the save
+' payload's cur_time / total_time pair, the detail
+' record's continue_watching_time) plus tolerant aliases.
+function ResumePosMs(v as object) as longinteger
+    for each k in ["cur_time", "current_time", "continue_watching_time", "watch_time", "position_ms"]
+        n = GetLongCI(v, k)
+        if n > 0 then return n
+    end for
+    return 0&
+end function
+
+function ResumeDurMs(v as object) as longinteger
+    for each k in ["total_time", "duration_ms", "total_duration", "duration_time"]
+        n = GetLongCI(v, k)
+        if n > 0 then return n
+    end for
+    return 0&
+end function
+
+' Resume progress as a 0..1 fraction for the poster bar.
+' Honest edges: no duration or no position means NO bar
+' (0), and a finished title (position at/past the end)
+' also reads 0 - there is nothing left to resume.
+function ResumeFraction(posMs as longinteger, durMs as longinteger) as float
+    if durMs <= 0 or posMs <= 0 then return 0.0
+    if posMs >= durMs then return 0.0
+    f = (posMs * 1.0) / durMs
+    if f < 0.0 then return 0.0
+    if f > 1.0 then return 1.0
+    return f
 end function
 
 function VideosToAAs(items as object) as object

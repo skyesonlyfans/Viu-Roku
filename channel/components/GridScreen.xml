@@ -14,7 +14,7 @@
   <children>
     <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
     <Label id="gridTitle" translation="[48,28]" width="900" height="44"
-           color="#FFFFFF" font="font:MediumBoldSystemFont" text=""
+           color="#FFFFFF" font="font:LargeBoldSystemFont" text=""
            ellipsizeMode="on" />
     <!-- Production build 00017: NO Button node on this screen.
          The old New Search Button kept stealing OK presses

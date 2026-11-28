@@ -176,6 +176,7 @@ sub renderGrid()
             inner.AppendChild(cell)
             cell.posterUrl = item.cover
             cell.titleText = item.title
+            if item.DoesExist("resumePos") then cell.progress = ResumeFraction(item.resumePos, item.resumeDur)
         end if
     end for
     ' Focus frame last (z-order): re-append after the cells.
@@ -488,7 +489,7 @@ sub onVideosResult()
     end if
     data = ParseJsonBody(task.responseBody)
     if data = invalid then
-        m.status.text = "Nothing found."
+        m.status.text = "The service sent an unreadable reply."
         return
     end if
     err = EnvelopeError(data)
@@ -506,7 +507,7 @@ sub onVideosResult()
         end if
         return
     end if
-    setItems(VideosToAAs(UnwrapList(data)), "Nothing found.")
+    setItems(VideosToAAs(UnwrapList(data)), "Nothing matched that search. Press * to try another.")
 end sub
 
 ' --- keys -----------------------------------------------------------------------

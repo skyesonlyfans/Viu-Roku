@@ -308,7 +308,9 @@ p17_check() {
 p17_absent() {
     if grep -q "$2" "$3"; then return 1; else return 0; fi
 }
-grep -q 'build_version=00023' channel/manifest; p17_check "manifest is build 00023 (00017 shape, current build)" $?
+# Superseded in build 00024: the manifest pin names the
+# CURRENT build; it read 00023 in the build-00023 round.
+grep -q 'build_version=00024' channel/manifest; p17_check "manifest is build 00024 (00017 shape, current build)" $?
 # --- focus can only be content on the poster screens
 p17_absent x '<Button' channel/components/HomeScreen.xml; p17_check "HomeScreen.xml has no Button nodes (no top menu)" $?
 p17_absent x '<Button' channel/components/GridScreen.xml; p17_check "GridScreen.xml has no Button nodes (New Search button deleted)" $?
@@ -374,7 +376,9 @@ grep 'id="episodeList"' channel/components/DetailsScreen.xml | grep -q 'height="
 # measured/scoped is deleted entirely; the build19 stage pins
 # the absence channel-wide.
 p17_absent x 'showRaw' channel/components/DetailsScreen.brs; p17_check "no showRaw remains in DetailsScreen (strip deleted, 00019)" $?
-grep -q 'Public Release V2 (build 00023)' channel/components/AccountScreen.brs; p17_check "Account shows the release version line (Public Release V2 since 00022, build 00023)" $?
+# Superseded in build 00024: the release is now the
+# Polished Beta; the version line names it exactly.
+grep -q 'Public Release V2 — Polished Beta (build 00024)' channel/components/AccountScreen.brs; p17_check "Account shows the release version line (Public Release V2 - Polished Beta, build 00024)" $?
 if [ "$P17_FAIL" -ne 0 ]; then
     echo "PROD-17 STRUCTURAL CHECK FAILED"
     exit 1
@@ -683,7 +687,8 @@ grep -q 'refreshPremium()' channel/components/MainScene.brs; b21_check "the draw
 b21_absent x '"premium"' channel/components/MainScene.brs; b21_check "the Premium row is NOT a menu target (never focusable)" $?
 grep -q 'Premium time left' channel/components/TipsScreen.brs; b21_check "Tips explains the Premium counter" $?
 grep -q 'only key that pauses' channel/components/TipsScreen.brs; b21_check "Tips teaches the OK-only pause model" $?
-grep -q 'build 00023' channel/components/AccountScreen.brs; b21_check "the account screen reports the current build (00022 when pinned; 00023 now)" $?
+# Superseded in build 00024 (was 00022, then 00023).
+grep -q 'build 00024' channel/components/AccountScreen.brs; b21_check "the account screen reports the current build (00024 now)" $?
 if [ "$B21_FAIL" -ne 0 ]; then
     echo "BUILD-21 STRUCTURAL CHECK FAILED"
     exit 1
@@ -830,6 +835,61 @@ if [ "$B23_FAIL" -ne 0 ]; then
     exit 1
 fi
 echo "build23: focus fix, Netflix panel, scrub, live sync, gradients and Rated shapes hold"
+
+echo "== structural: build 00024 (Final Polish: crossfade / drawer slide / resume bars / copy)"
+# Presentation-layer only: build 00023 is PROVEN on the
+# owner's TV, so every pin here guards a polish shape
+# WITHOUT touching a proven mechanism (the build23 stage
+# above still pins those).
+B24_FAIL=0
+b24_check() {
+    if [ "$2" -eq 0 ]; then
+        echo "ok - build24: $1"
+    else
+        echo "STRUCTURAL FAIL: build24: $1"
+        B24_FAIL=1
+    fi
+}
+b24_absent() {
+    if grep -q "$2" "$3"; then return 1; else return 0; fi
+}
+# --- resume progress bars
+grep -q 'function ResumeFraction' channel/components/lib/Parser.brs; b24_check "Parser owns ResumeFraction" $?
+grep -q '"resumePos"' channel/components/lib/Parser.brs; b24_check "VideoToAA carries resumePos" $?
+grep -q 'id="progTrack"' channel/components/PosterCell.xml; b24_check "PosterCell declares the resume track" $?
+grep -q 'id="progFill"' channel/components/PosterCell.xml; b24_check "PosterCell declares the resume fill" $?
+grep -q 'sub onProgress' channel/components/PosterCell.brs; b24_check "PosterCell paints the resume bar from the progress field" $?
+grep -q 'cell.progress = ResumeFraction' channel/components/HomeScreen.brs; b24_check "Home feeds resume fractions to its cells" $?
+grep -q 'cell.progress = ResumeFraction' channel/components/GridScreen.brs; b24_check "Grid feeds resume fractions to its cells" $?
+# --- hero crossfade
+grep -q 'id="heroBackdropB"' channel/components/HomeScreen.xml; b24_check "Home declares the crossfade partner poster" $?
+grep -q 'id="heroFadeA"' channel/components/HomeScreen.xml; b24_check "Home declares fade animation A" $?
+grep -q 'id="heroFadeB"' channel/components/HomeScreen.xml; b24_check "Home declares fade animation B" $?
+grep -q 'sub swapHeroBackdrop' channel/components/HomeScreen.brs; b24_check "Home routes backdrop swaps through swapHeroBackdrop" $?
+grep -q 'sub finalizeHeroFade' channel/components/HomeScreen.brs; b24_check "Home can finalize a fade instantly (interruptible)" $?
+b24_absent x 'm.heroBackdrop.uri =' channel/components/HomeScreen.brs; b24_check "no direct hero backdrop writes bypass the crossfade" $?
+# --- drawer slide
+grep -q 'id="menuSlideIn"' channel/components/MainScene.xml; b24_check "Scene declares the drawer slide-in animation" $?
+grep -q 'id="menuSlideOut"' channel/components/MainScene.xml; b24_check "Scene declares the drawer slide-out animation" $?
+grep -q 'id="menuHideTimer"' channel/components/MainScene.xml; b24_check "Scene declares the drawer hide timer" $?
+grep -q 'sub onMenuHideTimer' channel/components/MainScene.brs; b24_check "Scene hides the drawer only after the slide lands" $?
+grep -q 'if m.menuOpen then return' channel/components/MainScene.brs; b24_check "the hide timer re-checks the logical open state" $?
+# --- micro-copy sweep
+b24_absent x 'Opening failed' channel/components/HomeScreen.brs; b24_check "Home no longer says 'Opening failed'" $?
+grep -q 'Could not open that title' channel/components/HomeScreen.brs; b24_check "Home uses the Could-not copy pattern" $?
+b24_absent x 'Nothing found.' channel/components/GridScreen.brs; b24_check "Grid no longer mislabels results/parse states 'Nothing found.'" $?
+grep -q 'Nothing matched that search' channel/components/GridScreen.brs; b24_check "Grid search has a friendly empty state with a next action" $?
+b24_absent x 'Viu stream failed' channel/components/PlayerScreen.brs; b24_check "Player fallback copy uses the Could-not pattern" $?
+# --- research-desk cheap adds
+grep -q 'signalBeacon("AppLaunchComplete")' channel/components/MainScene.brs; b24_check "Scene fires the AppLaunchComplete performance beacon" $?
+grep -q 'sub hideDrawerNow' channel/components/MainScene.brs; b24_check "hard-hide paths share hideDrawerNow (Eden hygiene)" $?
+# --- release naming (Polished Beta Prerelease)
+grep -q 'Polished Beta (build 00024)' channel/components/AccountScreen.brs; b24_check "Account version line names the Polished Beta" $?
+if [ "$B24_FAIL" -ne 0 ]; then
+    echo "BUILD-24 STRUCTURAL CHECK FAILED"
+    exit 1
+fi
+echo "build24: crossfade, drawer slide, resume bars and copy shapes hold"
 
 echo "== package currency: viu-channel.zip matches the source tree"
 # Added at Eden's direction in the 00017 grade round: the

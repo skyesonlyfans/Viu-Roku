@@ -172,6 +172,25 @@ sub Main()
     AssertEq(rowsW[0].header, "Row B", "ParseHomeRows header falls back to title")
     AssertEq(rowsW[0].items.Count(), 1, "ParseHomeRows reads the videos key")
 
+    ' Resume data + fraction (build 00024): history records
+    ' carry cur_time / total_time in ms; the poster walls
+    ' paint the fraction as a progress bar.
+    histW = ParseJsonBody("[{""title"":""Continue Watching"",""items"":[{""title"":""Halfway"",""code"":21,""cur_time"":1800000,""total_time"":3600000},{""title"":""Fresh"",""code"":22}]}]")
+    hrows = ParseHomeRows(histW)
+    AssertEq(hrows[0].items[0].resumePos, 1800000, "VideoToAA carries cur_time as resumePos (ms)")
+    AssertEq(hrows[0].items[0].resumeDur, 3600000, "VideoToAA carries total_time as resumeDur (ms)")
+    AssertEq(hrows[0].items[1].resumePos, 0, "VideoToAA resumePos defaults to 0 without history fields")
+    AssertEq(ResumeFraction(1800000&, 3600000&), 0.5, "ResumeFraction halfway is 0.5")
+    AssertEq(ResumeFraction(250&, 1000&), 0.25, "ResumeFraction quarter is 0.25")
+    AssertEq(ResumeFraction(0&, 1000&), 0.0, "ResumeFraction no position is 0 (no bar)")
+    AssertEq(ResumeFraction(500&, 0&), 0.0, "ResumeFraction no duration is 0 (no bar)")
+    AssertEq(ResumeFraction(1000&, 1000&), 0.0, "ResumeFraction finished title is 0 (nothing to resume)")
+    AssertEq(ResumeFraction(1500&, 1000&), 0.0, "ResumeFraction past-the-end is 0")
+    cwW = ParseJsonBody("[{""title"":""CW"",""items"":[{""title"":""Str"",""code"":23,""continue_watching_time"":""900000"",""total_time"":""1800000""}]}]")
+    cwrows = ParseHomeRows(cwW)
+    AssertEq(cwrows[0].items[0].resumePos, 900000, "VideoToAA reads continue_watching_time (string) as resumePos")
+    AssertEq(ResumeFraction(cwrows[0].items[0].resumePos, cwrows[0].items[0].resumeDur), 0.5, "ResumeFraction from string-shaped history fields")
+
     vid = ParseJsonBody("{""title"":""Dune"",""cover"":""http://x/c.jpg"",""is_series"":0,""title_id"":77}")
     AssertEq(VideoId(vid), 77, "VideoId reads title_id")
     vidCode = ParseJsonBody("{""title"":""Dune"",""code"":39617,""title_id"":77}")

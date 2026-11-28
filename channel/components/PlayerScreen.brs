@@ -1274,7 +1274,7 @@ sub fbStatus(msg as string)
 end sub
 
 sub startPlayerFallback()
-    fbStatus("Viu stream failed - resolving TMDB...")
+    fbStatus("Could not play the Viu stream - trying TMDB instead.")
     viuCode = GetIntCI(m.spec, "viuCode")
     cached = TmdbCacheGet(viuCode)
     if cached > 0 then
@@ -1293,7 +1293,7 @@ end sub
 
 sub fbPlayerResolved()
     TmdbCacheSet(GetIntCI(m.spec, "viuCode"), m.fbTmdbId)
-    fbStatus("TMDB id " + m.fbTmdbId.ToStr() + " - trying VixSrc...")
+    fbStatus("Found a TMDB match - fetching its stream.")
     isSer = GetIntCI(m.spec, "titleType") = 2
     s = GetIntCI(m.spec, "season")
     e = GetIntCI(m.spec, "episodeNumber")
@@ -1318,7 +1318,7 @@ sub onFbSearchResult()
         fbPlayerResolved()
         return
     end if
-    fbStatus("TMDB API search failed - trying website search...")
+    fbStatus("TMDB search found nothing - trying the website search.")
     runEpRequest(TmdbWebSearchRequest(GetStrCI(m.spec, "tmdbTitle")), "onFbWebResult")
 end sub
 
@@ -1349,7 +1349,7 @@ sub onFbPageResult()
         return
     end if
     m.fbStreamUrl = streamUrl
-    fbStatus("VixSrc playlist found - validating...")
+    fbStatus("Stream found - checking it plays.")
     runEpRequest(VixSrcPlaylistRequest(streamUrl), "onFbPlaylistResult")
 end sub
 
@@ -1359,7 +1359,7 @@ sub onFbPlaylistResult()
     m.epTask = invalid
     m.top.RemoveChild(task)
     if task.status = "done" and IsPlaylistBody(task.responseBody) then
-        fbStatus("VixSrc playlist OK")
+        fbStatus("Stream ready.")
         m.urlQueue = [VixSrcFallbackEntry(m.fbStreamUrl)]
         m.urlIdx = 0
         m.hasPlayable = true

@@ -4,12 +4,22 @@
   <interface>
     <field id="posterUrl" type="string" onChange="onPoster" />
     <field id="titleText" type="string" onChange="onTitle" />
+    <field id="progress" type="float" onChange="onProgress" />
   </interface>
   <children>
     <Rectangle id="tile" width="216" height="272" color="0x16203AFF" />
     <Poster id="poster" translation="[6,6]" width="204" height="230"
             loadDisplayMode="scaleToZoom" />
+    <!-- Resume progress (build 00024): a Netflix-style bar
+         riding the poster's bottom edge, painted only when
+         the item carries a real in-progress resume point
+         (lib/Parser.brs ResumeFraction). Track is a muted
+         slate; the fill is channel red. -->
+    <Rectangle id="progTrack" translation="[6,232]" width="204" height="4"
+               color="0x3A4763FF" visible="false" />
+    <Rectangle id="progFill" translation="[6,232]" width="2" height="4"
+               color="0xFF3131FF" visible="false" />
     <Label id="cellTitle" translation="[6,244]" width="204" height="26"
-           color="0xE8EEF8FF" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+           color="0xE8EEF8FF" font="font:SmallBoldSystemFont" ellipsizeMode="on" text="" />
   </children>
 </component>

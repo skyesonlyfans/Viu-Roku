@@ -100,6 +100,22 @@
       <Label id="menuPremium" translation="[32,620]" width="272" height="24"
              color="#C9A227" font="font:SmallBoldSystemFont"
              text="Premium:" />
+      <!-- Drawer slide (build 00024): the drawer glides in
+           from the left edge over 200ms and back out on
+           close. Purely cosmetic - MainScene.brs sets the
+           logical open state and focus immediately, so
+           input never waits on the animation; a hide
+           timer removes the group once the slide-out
+           lands (and only if it is still closed). -->
+      <Animation id="menuSlideIn" duration="0.2" repeat="false" easeFunction="outQuad">
+        <Vector2DFieldInterpolator fieldToInterp="sideMenu.translation"
+                                   key="[0.0, 1.0]" keyValue="[[ -320.0, 0.0 ], [ 0.0, 0.0 ]]" />
+      </Animation>
+      <Animation id="menuSlideOut" duration="0.2" repeat="false" easeFunction="inQuad">
+        <Vector2DFieldInterpolator fieldToInterp="sideMenu.translation"
+                                   key="[0.0, 1.0]" keyValue="[[ 0.0, 0.0 ], [ -320.0, 0.0 ]]" />
+      </Animation>
+      <Timer id="menuHideTimer" duration="0.21" repeat="false" />
       <!-- No credit line in the drawer (build 00022): the
            creator credit lives in exactly two places - the
            Home screen footer and beside the portrait on

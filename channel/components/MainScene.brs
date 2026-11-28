@@ -27,6 +27,13 @@ sub init()
     ' the menu and the collapsed icon rail (updateRail).
     m.sideMenu = m.top.FindNode("sideMenu")
     m.iconRail = m.top.FindNode("iconRail")
+    ' Drawer slide (build 00024): cosmetic glide in/out;
+    ' the logical state (m.menuOpen) and focus change
+    ' immediately, never waiting on these nodes.
+    m.menuSlideIn = m.top.FindNode("menuSlideIn")
+    m.menuSlideOut = m.top.FindNode("menuSlideOut")
+    m.menuHideTimer = m.top.FindNode("menuHideTimer")
+    m.menuHideTimer.ObserveField("fire", "onMenuHideTimer")
     m.menuTargets = ["home", "search", "lists", "live", "account", "tips"]
     m.menuHi = []
     m.menuBar = []
@@ -54,6 +61,12 @@ sub init()
     else
         navigate("login", invalid)
     end if
+    ' Performance beacon (build 00024, research-desk item):
+    ' AppLaunchComplete is mandatory for Roku certification
+    ' and free for a sideloaded channel - it tells the OS
+    ' the first screen is up and interactive. Fired once,
+    ' here, after the boot navigation lands.
+    m.top.signalBeacon("AppLaunchComplete")
 end sub
 
 ' --- navigation ----------------------------------------------------
@@ -64,7 +77,7 @@ function navigate(name as string, params as dynamic) as void
     ' still painted (and holding focus) over it.
     if m.menuOpen then
         m.menuOpen = false
-        m.sideMenu.visible = false
+        hideDrawerNow()
     end if
     node = CreateObject("roSGNode", ScreenComponent(name))
     if node = invalid then
@@ -174,7 +187,14 @@ function openSideMenu() as void
     ' stale - the drawer opening is the refresh trigger.
     paintPremium()
     refreshPremium()
+    ' Slide in (build 00024): park the drawer off-edge,
+    ' show it, and glide to rest. Focus is set NOW - the
+    ' animation never gates input.
+    m.menuHideTimer.control = "stop"
+    m.menuSlideOut.control = "stop"
+    m.sideMenu.translation = [-320, 0]
     m.sideMenu.visible = true
+    m.menuSlideIn.control = "start"
     updateRail()
     m.sideMenu.SetFocus(true)
 end function
@@ -182,11 +202,43 @@ end function
 function closeSideMenu() as void
     if not m.menuOpen then return
     m.menuOpen = false
-    m.sideMenu.visible = false
+    ' Slide out (build 00024): the logical close is
+    ' immediate (keys return to the screen at once); the
+    ' group itself hides when the glide lands, via the
+    ' hide timer - which re-checks m.menuOpen, so a
+    ' reopen inside the window is never hidden under
+    ' the viewer.
+    m.menuSlideIn.control = "stop"
+    m.menuSlideOut.control = "start"
+    m.menuHideTimer.control = "stop"
+    m.menuHideTimer.control = "start"
     top = m.stack.Peek()
     if top <> invalid then top.node.SetFocus(true)
     updateRail()
 end function
+
+' Drawer slide-out landing (build 00024): hide the group
+' only if the drawer is still logically closed - a
+' reopen inside the slide window sets m.menuOpen and
+' stops this timer, and this re-check is the second lock.
+sub onMenuHideTimer()
+    if m.menuOpen then return
+    m.sideMenu.visible = false
+    m.sideMenu.translation = [0, 0]
+end sub
+
+' Instant drawer hide for the navigation paths (build
+' 00024, Eden's hygiene note): symmetry with openSideMenu
+' - stop the slide machinery and reset the translation,
+' so no animation or timer is left running against a
+' hidden group for firmware timing to surprise us with.
+sub hideDrawerNow()
+    m.menuSlideIn.control = "stop"
+    m.menuSlideOut.control = "stop"
+    m.menuHideTimer.control = "stop"
+    m.sideMenu.visible = false
+    m.sideMenu.translation = [0, 0]
+end sub
 
 sub paintMenu()
     for i = 0 to m.menuHi.Count() - 1
@@ -272,7 +324,7 @@ sub menuActivate()
         ' flow the * key opens); its submit navigates to the
         ' results grid.
         m.menuOpen = false
-        m.sideMenu.visible = false
+        hideDrawerNow()
         updateRail()
         openQuickSearch()
         return
@@ -318,7 +370,7 @@ sub menuActivate()
         ' other section, a list): switch its mode in place
         ' rather than stacking a second grid over it.
         m.menuOpen = false
-        m.sideMenu.visible = false
+        hideDrawerNow()
         updateRail()
         top.node.callFunc("setParams", params)
         top.node.SetFocus(true)

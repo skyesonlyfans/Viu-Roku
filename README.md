@@ -1,4 +1,4 @@
-# Viu for Roku — Public Release V2 (build 00023)
+# Viu for Roku — Public Release V2 — Polished (Beta Prerelease, build 00024)
 
 A sideloaded Roku channel for viu.to, built as an API client for
 the same service the official Android app uses

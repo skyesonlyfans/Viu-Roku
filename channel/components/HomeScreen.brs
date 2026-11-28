@@ -40,6 +40,26 @@ sub init()
     m.heroTimer.ObserveField("fire", "onHeroSettle")
     m.heroItem = invalid
     m.heroForId = 0
+    ' Hero crossfade (build 00024): two backdrop posters
+    ' alternate front/back. The BACK poster loads the next
+    ' backdrop invisibly; when it reports ready, the XML
+    ' Animation pair fades front out / back in over 250ms
+    ' and the roles swap. First paint and same-URI paints
+    ' skip the machinery entirely. Animations are purely
+    ' cosmetic - input is never gated on them, and a new
+    ' settle mid-fade finalizes the swap instantly.
+    m.heroBack = m.top.FindNode("heroBackdropB")
+    m.heroFadeA = m.top.FindNode("heroFadeA")
+    m.heroFadeB = m.top.FindNode("heroFadeB")
+    m.heroFrontIsA = true
+    m.heroFading = false
+    m.heroPainted = false
+    m.heroFrontUri = ""
+    m.heroPendingUri = ""
+    m.heroBackdrop.ObserveField("loadStatus", "onHeroLoadStatus")
+    m.heroBack.ObserveField("loadStatus", "onHeroLoadStatus")
+    m.heroFadeA.ObserveField("state", "onHeroFadeState")
+    m.heroFadeB.ObserveField("state", "onHeroFadeState")
     m.top.ObserveField("focusedChild", "onFocusChanged")
     ' Poster wall geometry (matches PosterCell 216x272).
     ' Polish build 00018 spacing rhythm: cells sit on a 228px
@@ -221,6 +241,7 @@ sub renderRows()
             inner.AppendChild(cell)
             cell.posterUrl = item.cover
             cell.titleText = item.title
+            if item.DoesExist("resumePos") then cell.progress = ResumeFraction(item.resumePos, item.resumeDur)
         end for
     end for
     ' Next-row peek: the header of the row below the window,
@@ -372,7 +393,7 @@ sub selectFocused()
     }
     scene = m.top.getScene()
     if scene = invalid then
-        m.status.text = "Opening failed - please try again."
+        m.status.text = "Could not open that title. Please try again."
         return
     end if
     scene.callFunc("navigate", "details", params)
@@ -408,11 +429,13 @@ end sub
 
 sub paintHero(item as object)
     m.heroForId = item.videoId
+    uri = ""
     if item.background <> "" then
-        m.heroBackdrop.uri = item.background
+        uri = item.background
     else if item.cover <> "" then
-        m.heroBackdrop.uri = item.cover
+        uri = item.cover
     end if
+    swapHeroBackdrop(uri)
     m.heroTitle.text = item.title
     parts = []
     if item.year <> "" then parts.Push(item.year)
@@ -498,7 +521,99 @@ sub onHeroDetailResult()
     end if
     m.heroMeta.text = HeroJoin(parts)
     if f.description <> "" then m.heroDesc.text = f.description
-    if f.backdrop <> "" then m.heroBackdrop.uri = f.backdrop
+    if f.backdrop <> "" then swapHeroBackdrop(f.backdrop)
+end sub
+
+' --- hero crossfade (build 00024) -------------------------------------------
+' swapHeroBackdrop is the ONLY writer of backdrop URIs now:
+' paintHero (basic paint) and the detail enrichment both
+' route through it, so the crossfade can never be bypassed
+' by a direct uri write.
+
+sub swapHeroBackdrop(uri as string)
+    if uri = "" then return
+    if not m.heroPainted then
+        ' First paint: straight onto the front poster, no
+        ' fade - there is nothing to crossfade FROM.
+        heroFront().uri = uri
+        m.heroFrontUri = uri
+        m.heroPainted = true
+        return
+    end if
+    if m.heroFading then finalizeHeroFade()
+    if uri = m.heroFrontUri then
+        ' Settled back onto the title already showing:
+        ' abandon any backdrop still loading for a title
+        ' focus has already left.
+        if m.heroPendingUri <> "" then
+            heroBack().visible = false
+            m.heroPendingUri = ""
+        end if
+        return
+    end if
+    back = heroBack()
+    m.heroPendingUri = uri
+    back.opacity = 0.0
+    back.visible = true
+    back.uri = uri
+    ' The image may already be cached/ready, in which case
+    ' no loadStatus event will fire - check directly too.
+    if back.loadStatus = "ready" or back.loadStatus = "failed" then startHeroFade()
+end sub
+
+function heroFront() as object
+    if m.heroFrontIsA then return m.heroBackdrop
+    return m.heroBack
+end function
+
+function heroBack() as object
+    if m.heroFrontIsA then return m.heroBack
+    return m.heroBackdrop
+end function
+
+sub onHeroLoadStatus()
+    if m.heroFading or m.heroPendingUri = "" then return
+    back = heroBack()
+    if back.loadStatus = "ready" or back.loadStatus = "failed" then startHeroFade()
+end sub
+
+sub startHeroFade()
+    if m.heroPendingUri = "" then return
+    m.heroFading = true
+    if m.heroFrontIsA then
+        m.heroFadeA.control = "start"
+    else
+        m.heroFadeB.control = "start"
+    end if
+end sub
+
+sub onHeroFadeState()
+    if m.heroFadeA.state = "stopped" or m.heroFadeB.state = "stopped" then
+        if m.heroFading then finalizeHeroFade()
+    end if
+end sub
+
+' Complete the swap NOW (animation end, or a newer settle
+' interrupting mid-fade): the back poster becomes the
+' front at full opacity; the old front hides and resets
+' to opacity 1 so it can serve as the next back (its
+' opacity is zeroed when its next load starts).
+sub finalizeHeroFade()
+    ' Clear the flag FIRST: stopping an animation fires
+    ' its state observer synchronously, and the re-entrant
+    ' call must find nothing left to finalize.
+    m.heroFading = false
+    back = heroBack()
+    front = heroFront()
+    m.heroFadeA.control = "stop"
+    m.heroFadeB.control = "stop"
+    back.opacity = 1.0
+    back.visible = true
+    front.visible = false
+    front.opacity = 1.0
+    m.heroFrontUri = m.heroPendingUri
+    m.heroPendingUri = ""
+    m.heroFrontIsA = not m.heroFrontIsA
 end sub
 
 ' --- keys ------------------------------------------------------------------
