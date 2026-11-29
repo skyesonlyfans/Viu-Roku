@@ -1,0 +1,19 @@
+<!--
+FIXTURE: tmdb_websearch_dune2.html.txt
+Provenance: LIVE capture, Fri 2026-11-27, via page-fetch of TMDB's
+  public website search - the CREDENTIAL-FREE TMDB-id resolver path
+  (no API key, no token):
+    GET https://www.themoviedb.org/search?query=Dune%3A%20Part%20Two
+  The page is server-rendered. The first Movies result was
+  "Dune: Part Two / March 1, 2024", and following its link landed on
+  the canonical URL (captured verbatim):
+    https://www.themoviedb.org/movie/693134-dune-part-two
+  Extraction rule for the channel: in the raw HTML, take the first
+  href matching /(movie|tv)/(\d+)-/ in the section matching the
+  title's type (is_series), and verify the adjacent release year
+  against the Viu record's year. See research/TMDB_FALLBACK_DESIGN.md.
+-->
+Search page sections: Movies (14 results), TV Shows (9 results)
+First Movies result: Dune: Part Two — March 1, 2024
+Canonical result URL: https://www.themoviedb.org/movie/693134-dune-part-two
+Movie page title line: "Dune: Part Two (2024) — The Movie Database (TMDB)"

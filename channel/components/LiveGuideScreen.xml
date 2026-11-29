@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LiveGuideScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/LiveGuideScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TextFit.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <Label id="guideTitle" translation="[48,24]" width="780" height="32"
+           color="#FFFFFF" font="font:MediumBoldSystemFont" text="Live TV"
+           ellipsizeMode="on" />
+    <!-- Header actions (build 00020): the guide's own buttons,
+         reached by pressing Up from the top channel row. They
+         are drawn labels on rectangles - NOT focusable Button
+         nodes; this screen keeps manual focus like the poster
+         screens, and the focused action is painted red. -->
+    <Rectangle id="hdrCatBg" translation="[832,20]" width="176" height="40"
+               color="0x1C2947FF" />
+    <Label id="hdrCatTxt" translation="[832,28]" width="176" height="24"
+           color="#FFFFFF" font="font:SmallSystemFont" text="Categories"
+           horizAlign="center" />
+    <Rectangle id="hdrSearchBg" translation="[1028,20]" width="188" height="40"
+               color="0x1C2947FF" />
+    <Label id="hdrSearchTxt" translation="[1028,28]" width="188" height="24"
+           color="#FFFFFF" font="font:SmallSystemFont" text="Search Channels"
+           horizAlign="center" />
+    <!-- Preview pane: the focused program big at the top. The
+         channel logo is CONTAIN-fit (scaleToFit) - the old
+         live tiles used scaleToZoom and cropped logos. -->
+    <Rectangle id="pvMatte" translation="[48,58]" width="168" height="100"
+               color="0x16203AFF" visible="false" />
+    <Poster id="pvIcon" translation="[52,62]" width="160" height="92"
+            loadDisplayMode="scaleToFit" visible="false" />
+    <Label id="pvTitle" translation="[232,58]" width="1000" height="32"
+           color="#FFFFFF" font="font:MediumBoldSystemFont" text=""
+           ellipsizeMode="on" visible="false" />
+    <Label id="pvTime" translation="[232,94]" width="1000" height="24"
+           color="#D7E0F0" font="font:SmallSystemFont" text=""
+           ellipsizeMode="on" visible="false" />
+    <Label id="pvDesc" translation="[232,122]" width="1000" height="40"
+           color="#C9D4E8" font="font:SmallSystemFont" wrap="true" text=""
+           visible="false" />
+    <Label id="guideHint" translation="[48,168]" width="1184" height="24"
+           color="#8FA3C8" font="font:SmallSystemFont" text="" />
+    <!-- All generated guide content (time header, rows, cells,
+         NOW line, focus frame) is built in code inside this
+         group, at absolute 1280x720 coordinates. -->
+    <Group id="guideGroup" translation="[0,0]" visible="false" />
+    <!-- Categories panel (build 00020): an overlay opened ONLY
+         by the header Categories action - there is no
+         categories stage any more. Geometry is separated by
+         construction: title 108..144, hint 150..174, list
+         190..590, panel 84..636 - nothing overlaps. -->
+    <Group id="catPanel" visible="false">
+      <Rectangle translation="[0,0]" width="1280" height="720" color="0x000000B3" />
+      <Rectangle translation="[360,84]" width="560" height="552" color="0x101A30FF" />
+      <Label translation="[392,108]" width="496" height="36"
+             color="#FFFFFF" font="font:MediumBoldSystemFont" text="Categories" />
+      <Label translation="[392,150]" width="496" height="24"
+             color="#8FA3C8" font="font:SmallSystemFont"
+             text="Pick a category to load its guide." />
+      <LabelList id="catList" translation="[392,190]" width="496" height="400" itemSize="[496,52]" itemSpacing="[0,6]" />
+    </Group>
+    <!-- Program info overlay (build 00020): * on a focused
+         program enlarges its summary and time details here.
+         Title 164..228 (wrapped), meta 236..264, description
+         276..524 (wrapped, full text), hint 536..560 - all
+         inside the 140..580 panel, nothing overlapping. -->
+    <Group id="infoPanel" visible="false">
+      <Rectangle translation="[0,0]" width="1280" height="720" color="0x000000B3" />
+      <Rectangle translation="[240,140]" width="800" height="440" color="0x101A30FF" />
+      <Label id="infoTitle" translation="[272,164]" width="736" height="64"
+             color="#FFFFFF" font="font:MediumBoldSystemFont" text="" wrap="true" />
+      <Label id="infoMeta" translation="[272,236]" width="736" height="28"
+             color="#D7E0F0" font="font:SmallSystemFont" text="" ellipsizeMode="on" />
+      <Label id="infoDesc" translation="[272,276]" width="736" height="248"
+             color="#C9D4E8" font="font:SmallSystemFont" text="" wrap="true" />
+      <Label translation="[272,536]" width="736" height="24"
+             color="#8FA3C8" font="font:SmallSystemFont"
+             text="Press Back or * to close" />
+    </Group>
+    <Timer id="clockTimer" duration="60" repeat="true" />
+    <!-- Held-scroll glide timer (build 00021): fires the
+         steps while a direction is held; key events cannot
+         be trusted to repeat. Mirrors ScrollTimerMs(). -->
+    <Timer id="scrollTimer" duration="0.05" repeat="true" />
+    <Label id="guideStatus" translation="[64,692]" width="1152" height="26"
+           color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+  </children>
+</component>

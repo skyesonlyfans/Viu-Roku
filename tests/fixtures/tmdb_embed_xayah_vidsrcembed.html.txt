@@ -1,0 +1,17 @@
+<!--
+FIXTURE: tmdb_embed_xayah_vidsrcembed.html.txt
+Provenance: LIVE fetch attempt, Fri 2026-11-27, of the Xayah
+  (VidSrc-Embed) player page, repo pattern from TMDB-Player
+  webpage/script.js server 3:
+    movie: https://vidsrc-embed.ru/embed/movie?tmdb=693134
+  Result: fetch failed - network error (DNS / timeout / connection
+  refused) from the fetching service; no body captured (this fixture
+  is intentionally body-less; the failure is the capture).
+Verdict evidence: EXCLUDE for Roku. Documented extraction
+  (flyx-main vidsrc-extractor.ts) is a ~10-step pipeline:
+  embed page -> cloudnestra RCP iframe -> Cloudflare Turnstile
+  challenge -> prorcp/srcrcp page -> encoded blob -> multiple
+  decoders / executing remote JS; that extractor is disabled by
+  default in its own project over security concerns. Far beyond a
+  BrightScript regex scrape. See research/TMDB_FALLBACK_DESIGN.md.
+-->

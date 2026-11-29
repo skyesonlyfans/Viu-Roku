@@ -1,0 +1,127 @@
+name: epg-guide
+
+# Unpacks the epgshare01 US2 guide (gzip-only, which a Roku cannot inflate),
+# trims it with .github/scripts/trim_epg.py, and publishes ONE plain XMLTV
+# file as guide.xml on the dedicated `epg-data` branch. The channel fetches:
+#   https://raw.githubusercontent.com/skyesonlyfans/Viu-Roku/epg-data/guide.xml
+#
+# Fail-safe: if download, trim, or any sanity gate fails, the job fails and
+# NOTHING is published -- the previous guide.xml on epg-data stays live.
+
+on:
+  schedule:
+    # Every 6 hours, off the hour.
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-guide:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Download and unpack the US2 guide
+        run: |
+          set -euo pipefail
+          curl -fSL --retry 3 --retry-delay 10 \
+            -o us2.xml.gz \
+            "https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz"
+          test -s us2.xml.gz
+          gunzip -f us2.xml.gz
+          test -s us2.xml
+
+      - name: Trim the guide
+        id: trim
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/trim_epg.py us2.xml guide.xml | tee trim-stats.txt
+          # Stats line format:
+          # channels=N programmes=N bytes=N programme_min=... programme_max=... window=...
+          channels="$(grep -o 'channels=[0-9]*' trim-stats.txt | head -1 | cut -d= -f2)"
+          programmes="$(grep -o 'programmes=[0-9]*' trim-stats.txt | head -1 | cut -d= -f2)"
+          test -n "$channels" && test -n "$programmes"
+          echo "channels=$channels" >> "$GITHUB_OUTPUT"
+          echo "programmes=$programmes" >> "$GITHUB_OUTPUT"
+
+      - name: Sanity-gate the trimmed guide
+        env:
+          CHANNELS: ${{ steps.trim.outputs.channels }}
+          PROGRAMMES: ${{ steps.trim.outputs.programmes }}
+        run: |
+          set -euo pipefail
+          test -s guide.xml
+          size="$(stat -c%s guide.xml)"
+          echo "guide.xml size: $size bytes"
+          test "$size" -gt 102400
+          grep -q "<channel" guide.xml
+          grep -q "<programme" guide.xml
+          python3 - <<'PYEOF'
+          import os
+          import xml.etree.ElementTree as ET
+          channels = programmes = 0
+          for _event, elem in ET.iterparse("guide.xml", events=("end",)):
+              if elem.tag == "channel":
+                  channels += 1
+              elif elem.tag == "programme":
+                  programmes += 1
+              elem.clear()
+          assert channels > 0, "no channels in guide.xml"
+          assert programmes > 0, "no programmes in guide.xml"
+          expected_channels = int(os.environ["CHANNELS"])
+          expected_programmes = int(os.environ["PROGRAMMES"])
+          assert channels == expected_channels, (
+              f"channel count mismatch: parsed {channels}, trim reported {expected_channels}"
+          )
+          assert programmes == expected_programmes, (
+              f"programme count mismatch: parsed {programmes}, trim reported {expected_programmes}"
+          )
+          print(f"parse check OK: {channels} channels, {programmes} programmes (matches trim outputs)")
+          PYEOF
+
+      - name: Publish guide.xml to the epg-data branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNELS: ${{ steps.trim.outputs.channels }}
+          PROGRAMMES: ${{ steps.trim.outputs.programmes }}
+        run: |
+          set -euo pipefail
+          test -n "${GITHUB_TOKEN}" || { echo "GITHUB_TOKEN is empty; cannot publish" >&2; exit 1; }
+          generated="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          {
+            echo "# EPG guide data (auto-generated)"
+            echo
+            echo "Source: https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz"
+            echo "Generated: ${generated} (UTC)"
+            echo "Channels: ${CHANNELS}"
+            echo "Programmes: ${PROGRAMMES}"
+            echo
+            echo "Produced by the \`epg-guide\` workflow on main"
+            echo "(.github/workflows/epg-guide.yml + .github/scripts/trim_epg.py)."
+            echo "Do not edit by hand -- this branch is replaced on every run."
+          } > README.md
+
+          work="$(mktemp -d)"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" epg-data >/dev/null 2>&1; then
+            git clone --quiet --branch epg-data --single-branch "$remote" "$work/repo"
+          else
+            git clone --quiet --no-checkout "$remote" "$work/repo"
+            git -C "$work/repo" checkout --quiet --orphan epg-data
+          fi
+          # Orphan-style snapshot: the branch holds ONLY guide.xml + README.md.
+          find "$work/repo" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp guide.xml README.md "$work/repo/"
+          git -C "$work/repo" config user.name "github-actions[bot]"
+          git -C "$work/repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$work/repo" add guide.xml README.md
+          if git -C "$work/repo" diff --cached --quiet; then
+            echo "guide unchanged -- nothing to commit, skipping publish"
+            exit 0
+          fi
+          git -C "$work/repo" commit --quiet -m "epg: guide updated ${generated}"
+          git -C "$work/repo" push --quiet "$remote" HEAD:epg-data
+          echo "Published guide.xml (${CHANNELS} channels, ${PROGRAMMES} programmes) at ${generated}"

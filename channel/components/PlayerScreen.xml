@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PlayerScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/PlayerScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/TmdbFallback.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/PlayerPanel.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Scroll.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+  <children>
+    <!-- enableUI="false" (build 00020): the custom control
+         panel below is the ONE playback UI; the native
+         trickplay UI never competes with it.
+         FOCUS (build 00023, the headline fix): the Video
+         node is NEVER given focus. A focused Video node
+         consumes the D-pad/transport keys in its own
+         internal handlers - even with its UI disabled -
+         so in builds up to 00022 the panel rendered but
+         Left/Right never reached this screen's onKeyEvent
+         and the selection could not move ("I can't select
+         any options in the menu"). Focus lives on THIS
+         SCREEN for the whole session; the only child that
+         ever takes focus is the subtitle list while its
+         menu is open, and it hands focus back to the
+         screen. See PlayerScreen.brs onFocusChanged. -->
+    <Video id="video" width="1280" height="720" enableUI="false"
+           enableTrickPlay="true" />
+    <Timer id="historyTimer" duration="15" repeat="true" />
+    <Timer id="panelTimer" duration="1" repeat="true" />
+    <!-- Scrub glide timer (build 00023): while a scrub
+         direction is held, 50 ms ticks feed lib/Scroll.brs
+         exactly like the poster walls' held scrolling. -->
+    <Timer id="scrubTimer" duration="0.05" repeat="true" />
+    <Timer id="flashTimer" duration="0.7" repeat="false" />
+    <Label id="playerStatus" translation="[48,628]" width="1184" height="26"
+           color="#8FA3C8" font="font:SmallSystemFont" ellipsizeMode="on" text="" />
+    <!-- Centre-screen play/pause flash (build 00023): a
+         baked radial disc with the state glyph, shown for
+         a beat on every OBSERVED play/pause transition. -->
+    <Group id="centreFlash" visible="false">
+      <Poster id="flashDisc" translation="[520,240]" width="240" height="240"
+              uri="pkg:/images/grad_disc.png" />
+      <Poster id="flashGlyph" translation="[580,300]" width="120" height="120"
+              uri="pkg:/images/glyph_play.png" />
+    </Group>
+    <!-- Control panel (build 00020; input model 00021,
+         refined 00022; shape 00023; REDESIGNED FLAT in
+         build 00026, Apple TV / Netflix style): NO scrim,
+         NO background panel, NO pill buttons - the owner
+         called the 00025 glass shadow band "terrible" and
+         ordered it removed. The controls float directly
+         over the video: a clean title block at the TOP
+         LEFT (with the LIVE badge slot), ONE thin seek
+         bar (4px) spanning the width near the bottom with
+         a small round knob, elapsed/remaining readouts
+         under its ends, and a flat icon+label control row
+         under that. Focus is shown WITHOUT backgrounds:
+         the focused control's glyph grows a step and
+         turns white and a 32x3 accent underline appears
+         under its label; the focused seek bar's ONLY cue
+         is its knob (build 00027 round 2, Skye-ordered:
+         the 00026 3px accent underline under the bar sat
+         8px below the 4px bar itself and the pair read
+         on her TV as one broken DOUBLE red line, so the
+         underline node is deleted - the bar is a single
+         line and the knob alone carries bar focus). There is
+         deliberately NO text-legibility scrim either -
+         the type is white/bold over the video, exactly
+         as the brief's default. The SIX control slots are
+         static nodes painted and re-centred in code; the
+         seek bar is NOT a slot - it is the wide row above
+         them, highlighted in place when focused. -->
+    <Group id="panelGroup" visible="false">
+      <Rectangle id="liveBadge" translation="[72,45]" width="62" height="26"
+                 color="0xC1121FFF" visible="false" />
+      <Label id="liveBadgeTxt" translation="[72,45]" width="62" height="26"
+             horizAlign="center" vertAlign="center" color="#FFFFFF"
+             font="font:SmallBoldSystemFont" text="LIVE" visible="false" />
+      <Label id="panelTitle" translation="[72,40]" width="1000" height="36"
+             color="#FFFFFF" font="font:MediumBoldSystemFont" text="" ellipsizeMode="on" />
+      <Label id="panelInfo" translation="[72,82]" width="1136" height="24"
+             color="#C9D4E8" font="font:SmallSystemFont" text="" ellipsizeMode="on" />
+      <!-- Scrub preview label (build 00027 round 2): no
+           longer centred mid-screen - 260 wide, centred
+           over the KNOB: paintPanel sets its x per paint
+           (clamped to the bar's span) at this same y548,
+           so the "Jump to ..." text sits above the knob. -->
+      <Label id="panelScrub" translation="[72,548]" width="260" height="30"
+             horizAlign="center" color="#FFFFFF"
+             font="font:MediumBoldSystemFont" text="" visible="false" />
+      <Rectangle id="progTrack" translation="[72,586]" width="1136" height="4"
+                 color="0x3A4763FF" />
+      <Rectangle id="progBuffer" translation="[72,586]" width="0" height="4"
+                 color="0x71809EFF" visible="false" />
+      <Rectangle id="progFill" translation="[72,586]" width="0" height="4"
+                 color="0xC1121FFF" />
+      <!-- Small round seek knob (baked red disc, knob.png;
+           20px when the bar is focused, 22px while
+           scrubbing - build 00026 shrank the 00025 26/32px
+           sizes, build 00027 round 2 made the knob the
+           bar's ONLY focus cue and centred it on the bar
+           centre line y588): paintPanel centres it on the
+           fill edge. -->
+      <Poster id="progThumb" translation="[62,578]" width="20" height="20"
+              uri="pkg:/images/knob.png" visible="false" />
+      <Label id="panelTime" translation="[72,600]" width="320" height="22"
+             color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Label id="panelTimeR" translation="[888,600]" width="320" height="22"
+             horizAlign="right" color="#C9D4E8" font="font:SmallSystemFont" text="" />
+      <!-- Flat control slots (build 00026): glyph + label
+           only, plus the focus underline rectangle. Label
+           fit: the slot is 140 wide at SmallSystemFont;
+           the longest control label is "Subtitles"
+           (9 glyphs, ~108px at that face) - pinned by the
+           build26 label-fit stage in tests/run_tests.sh. -->
+      <Rectangle id="ctrlFocus0" translation="[126,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph0" translation="[122,626]" width="40" height="40" />
+      <Label id="ctrlTxt0" translation="[72,672]" width="140" height="20"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlFocus1" translation="[278,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph1" translation="[274,626]" width="40" height="40" />
+      <Label id="ctrlTxt1" translation="[224,672]" width="140" height="20"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlFocus2" translation="[430,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph2" translation="[426,626]" width="40" height="40" />
+      <Label id="ctrlTxt2" translation="[376,672]" width="140" height="20"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlFocus3" translation="[582,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph3" translation="[578,626]" width="40" height="40" />
+      <Label id="ctrlTxt3" translation="[528,672]" width="140" height="20"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlFocus4" translation="[734,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph4" translation="[730,626]" width="40" height="40" />
+      <Label id="ctrlTxt4" translation="[680,672]" width="140" height="20"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+      <Rectangle id="ctrlFocus5" translation="[886,698]" width="32" height="3" color="0xC1121FFF" visible="false" />
+      <Poster id="ctrlGlyph5" translation="[882,626]" width="40" height="40" />
+      <Label id="ctrlTxt5" translation="[832,672]" width="140" height="20"
+             horizAlign="center" color="#FFFFFF" font="font:SmallSystemFont" text="" />
+    </Group>
+    <!-- Subtitle menu (build 00020): opened from the panel's
+         Subtitles control. Lists the tracks the current
+         stream actually exposes (sidecars from the links
+         payload + the Video node's own track list); when
+         there are none, subEmpty says so instead. Its list
+         is the one child that takes focus in this screen,
+         and only while the menu is open. -->
+    <!-- Subtitle menu card (build 00026): a small clean
+         card, Apple TV style - near-solid dark, rounded
+         corners (baked sub_card.png, assets-src/
+         bake_sub_card.py) - replacing the 00025 glass
+         panel (352x480). Compact 320x408 at the top
+         right. Label fit: rows are 272 wide at the
+         LabelList default small face; a language name
+         plus the checkmark prefix ("<check> " + name,
+         ~2 glyphs) fits ~24 glyphs - pinned by the
+         build26 label-fit stage. -->
+    <Group id="subPanel" visible="false">
+      <Poster id="subCard" translation="[888,88]" width="320" height="408" uri="pkg:/images/sub_card.png" />
+      <Label translation="[912,108]" width="272" height="28"
+             color="#FFFFFF" font="font:MediumBoldSystemFont" text="Subtitles" />
+      <!-- Build 00027 round 2 (Skye-ordered): the list is
+           CONTAINED - height is exactly 7 rows
+           (7*40 + 6*2 = 292, so it ends at y440, a clean
+           16px above the footer hint at y456) and the
+           clippingRect hard-clips rendering to that same
+           viewport on any firmware (the LabelList still
+           scrolls natively within it). On her TV a
+           14+-track title rendered rows BELOW the card
+           (card ends y496) spilling over the video and
+           reaching the hint; both are now impossible by
+           geometry. -->
+      <LabelList id="subList" translation="[912,148]" width="272" height="292"
+                 itemSize="[272,40]" itemSpacing="[0,2]" clippingRect="[0,0,272,292]" />
+      <Label id="subEmpty" translation="[912,148]" width="272" height="100"
+             color="#C9D4E8" font="font:SmallSystemFont" wrap="true"
+             text="No subtitles available for this stream." visible="false" />
+      <Label translation="[912,456]" width="272" height="22"
+             color="#8FA3C8" font="font:SmallSystemFont"
+             text="OK selects - Back closes" />
+    </Group>
+  </children>
+</component>

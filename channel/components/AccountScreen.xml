@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="AccountScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/AccountScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Session.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/ApiUrls.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <Label id="acctTitle" text="Account" translation="[48,40]" width="600"
+           height="48" color="#FFFFFF" font="font:LargeBoldSystemFont" />
+    <Label id="acctBody" translation="[48,120]" width="800" height="300"
+           color="#C9D4E8" font="font:MediumSystemFont" wrap="true" text="Loading..." />
+    <Button id="signOutBtn" translation="[48,470]" minWidth="240" height="54"
+            text="Sign Out" showFocusFootprint="true" />
+    <!-- The owner's portrait on the right side of the page
+         (build 00022), in the same baked liquid-glass
+         frosted frame as the login greeting - Roku has no
+         runtime blur, so the frost is baked into the PNG
+         (assets-src/bake_account_glass.py). The credit
+         line sits directly under it: this page and the
+         Home footer are the ONLY two places the credit
+         appears in the channel. -->
+    <Poster id="acctAvatar" translation="[932,96]" width="300" height="512"
+            loadDisplayMode="scaleToFit" uri="pkg:/images/avatar_account_glass.png" />
+    <!-- Credit geometry (build 00027): the line measures
+         ~461px at the Small stand-in - wider than the old
+         380 box, whose centred overflow could reach past
+         the screen's right edge. The box is now 472 wide
+         and right-aligned so the line ends at x1232,
+         flush with the portrait's right edge. Same page,
+         same spot under the portrait - placement is one
+         of the channel's two credit placements and did
+         not move. -->
+    <Label id="credit" translation="[760,620]" width="472" height="24"
+           color="#5F7194" font="font:SmallSystemFont" horizAlign="right"
+           text="Created by @SkyeProbably on Instagram" />
+  </children>
+</component>

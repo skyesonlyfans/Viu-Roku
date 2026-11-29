@@ -1,0 +1,15 @@
+<!--
+FIXTURE: tmdb_embed_rakan_vixsrc_api.json.txt
+Provenance: LIVE capture, Fri 2026-11-27, via page-fetch of the provider's
+  public JSON endpoint (URL pattern documented by third-party extractor
+  projects and a Stremio addon diag endpoint; NOT in the TMDB-Player repo,
+  whose Rakan entry point is the /movie/{id} page below).
+Source URL: https://vixsrc.to/api/movie/693134   (TMDB id 693134 = Dune: Part Two)
+What to extract: "src" = provider-internal embed path carrying a stream
+  token + expiry. This proves the token flow exists and is issued by a
+  plain unauthenticated HTTPS GET. The token value is REDACTED here.
+What this is NOT: "src" is an embed path, not a playable stream. The
+  playable HLS URL comes from the /movie/{id} page extraction
+  (window.masterPlaylist) - see tmdb_embed_rakan_vixsrc.html.txt.
+-->
+{"src":"/embed/221474?token=<redacted>&t=RHVuZTogUGFydCBUd28%3D&expires=1795810982&lang=en&skin=vixsrc"}

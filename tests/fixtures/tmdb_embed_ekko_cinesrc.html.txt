@@ -1,0 +1,21 @@
+<!--
+FIXTURE: tmdb_embed_ekko_cinesrc.html.txt
+Provenance: LIVE capture, Fri 2026-11-27, via page-fetch of the Ekko
+  (CineSrc) player page, repo pattern from TMDB-Player
+  webpage/script.js server 4:
+    movie: https://cinesrc.st/embed/movie/693134   (Dune: Part Two)
+Verdict evidence: WEB-EMBED-ONLY for Roku. JS shell only (below);
+  third-party resolver docs (UltraSrc) state CineSrc resolves to an
+  iframe embed URL - "it is not a direct media URL" - and its internal
+  API works on encrypted payloads (enc-dec.app enc/dec-cinesrc).
+  See research/TMDB_FALLBACK_DESIGN.md.
+-->
+CineSrc - Free Video Streaming API | Embed Movies & TV Shows
+
+Fetching Media
+
+Connecting to streaming servers...
+
+Additional Details
+- Description: Free video streaming API with minimal ads. Embed movies and TV shows easily using TMDB IDs.
+- Price: 0 USD

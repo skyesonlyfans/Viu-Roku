@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="TipsScreen" extends="Group">
+  <interface>
+    <function name="setParams" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/TipsScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/HelpPages.brs" />
+  <children>
+    <Rectangle id="screenBg" width="1280" height="720" color="0x0B1020FF"/>
+    <!-- Build 00027: the old single tipsBody wall label is
+         GONE. Page content is built by TipsScreen.brs from
+         lib/HelpPages.brs blocks into pageHost; the footer
+         carries the paging hint, the page dots and the
+         "1 of 3" counter. -->
+    <Group id="pageHost" />
+    <Label id="tipsHint" text="Left and Right turn the page · Press Back to return."
+           translation="[64,632]" width="1152" height="24"
+           color="#5F7194" font="font:SmallSystemFont" />
+    <Group id="dotsHost" translation="[64,668]" />
+    <Label id="pageNum" text="" translation="[996,664]" width="220" height="24"
+           color="#5F7194" font="font:SmallSystemFont" horizAlign="right" />
+  </children>
+</component>

@@ -1,0 +1,15 @@
+<!--
+FIXTURE: tmdb_embed_bard_moviesapi.html.txt
+Provenance: LIVE fetch attempt, Fri 2026-11-27, of the Bard
+  (MoviesAPI) player page, repo pattern from TMDB-Player
+  webpage/script.js server 2:
+    movie: https://moviesapi.to/movie/693134       (Dune: Part Two)
+  Result: HTTP 200 but NO extractable content at all (empty body in
+  this fixture - that emptiness is the capture). The service is
+  Cloudflare-fronted; a urlscan.io capture of the sister domain
+  moviesapi.club shows the player fetching an intermediate JSON and
+  only then loading a video.m3u8 from a zcdn host, all from JS.
+Verdict evidence: WEB-EMBED-ONLY for Roku. No stream URL in the
+  fetched page and no documented plain-GET extraction path.
+  See research/TMDB_FALLBACK_DESIGN.md.
+-->

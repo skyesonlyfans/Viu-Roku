@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ApiTask" extends="Task">
+  <interface>
+    <field id="url" type="string" value="" />
+    <field id="method" type="string" value="GET" />
+    <field id="body" type="string" value="" />
+    <field id="status" type="string" value="idle" />
+    <field id="responseBody" type="string" value="" />
+    <field id="responseCode" type="integer" value="0" />
+    <field id="errorMessage" type="string" value="" />
+    <field id="failureReason" type="string" value="" />
+    <field id="userAgent" type="string" value="" />
+    <field id="headerJson" type="string" value="" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/lib/Parser.brs" />
+</component>

@@ -1,0 +1,19 @@
+<!--
+FIXTURE: tmdb_websearch_yearcheck.html.txt
+SYNTHETIC fixture (dummy ids/dates, no live capture): two
+same-kind website-search results with the SAME slug title but
+different neighbouring release years, in the shape of the
+recorded capture (tmdb_websearch_dune2.html.txt). Pins the
+resolver rule from research/TMDB_FALLBACK_DESIGN.md S4.1: the
+first href is accepted only when its neighbouring year matches
+the wanted year (+/-1) - a same-slug href with a non-matching
+year must be skipped, never guessed.
+-->
+<div class="card style_1">
+  <a href="/movie/841-dune" title="Dune">Dune</a>
+  <span class="release_date">December 14, 1984</span>
+</div>
+<div class="card style_1">
+  <a href="/movie/438631-dune" title="Dune">Dune</a>
+  <span class="release_date">October 22, 2021</span>
+</div>
