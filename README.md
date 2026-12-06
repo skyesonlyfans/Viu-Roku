@@ -1,9 +1,9 @@
 # EPG guide data (auto-generated)
 
 Source: https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz
-Generated: 2026-12-05T15:45:09Z (UTC)
+Generated: 2026-12-06T00:12:56Z (UTC)
 Channels: 792
-Programmes: 63783
+Programmes: 72491
 
 Produced by the `epg-guide` workflow on main
 (.github/workflows/epg-guide.yml + .github/scripts/trim_epg.py).
